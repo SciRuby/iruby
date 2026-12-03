@@ -12,10 +12,14 @@ module IRuby
 
       # libzmq sockets are not thread-safe, but output can be published
       # from any thread. Serialize sends so multipart frames don't interleave.
+      # Defer Thread#raise (e.g. from Timeout) until the last frame is sent,
+      # so an interrupted sender never leaves a message half sent.
       def send(sock, data)
         @send_mutex.synchronize do
-          data.each_with_index do |part, i|
-            sock.send_string(part, i == data.size - 1 ? 0 : ZMQ::SNDMORE)
+          Thread.handle_interrupt(Object => :never) do
+            data.each_with_index do |part, i|
+              sock.send_string(part, i == data.size - 1 ? 0 : ZMQ::SNDMORE)
+            end
           end
         end
       end
