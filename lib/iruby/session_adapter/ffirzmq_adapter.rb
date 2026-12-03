@@ -1,6 +1,11 @@
 module IRuby
   module SessionAdapter
     class FfirzmqAdapter < BaseAdapter
+      # Bounds how long closing a socket waits to flush pending replies and
+      # output, in milliseconds. libzmq waits forever by default, so a client
+      # that stops reading IOPub would hang shutdown in zmq_ctx_term.
+      LINGER = 1000
+
       def self.load_requirements
         require 'ffi-rzmq'
       end
@@ -60,7 +65,7 @@ module IRuby
           end
         end
         zmq_context.socket(type).tap do |sock|
-          sock.setsockopt(ZMQ::LINGER, 0) if type_symbol == :REP
+          sock.setsockopt(ZMQ::LINGER, type_symbol == :REP ? 0 : LINGER)
           sock.bind("#{protocol}://#{host}:#{port}")
         end
       end
