@@ -124,7 +124,7 @@ module IRuby
     # @private
     def run
       send_status :starting
-      start_control_thread
+      start_control_thread if @session.control?
       while running?
         dispatch
       end

@@ -61,15 +61,16 @@ module IRuby
       @shell_socket, @shell_port = @adapter.make_router_socket(protocol, host, shell_port)
       @iopub_socket, @iopub_port = @adapter.make_pub_socket(protocol, host, iopub_port)
       @stdin_socket, @stdin_port = @adapter.make_router_socket(protocol, host, stdin_port)
-      @control_socket, @control_port = @adapter.make_router_socket(protocol, host, control_port)
-
       @sockets = {
         publish: @iopub_socket,
         reply:   @shell_socket,
-        stdin:   @stdin_socket,
-        control: @control_socket
+        stdin:   @stdin_socket
       }
 
+      return unless control_port
+
+      @control_socket, @control_port = @adapter.make_router_socket(protocol, host, control_port)
+      @sockets[:control] = @control_socket
       @adapter.set_receive_timeout(@shell_socket, SHUTDOWN_POLL_MS)
       @adapter.set_receive_timeout(@control_socket, SHUTDOWN_POLL_MS)
     end
@@ -109,6 +110,10 @@ module IRuby
       @adapter.send(sock, serialize(idents, make_header(message_type), metadata, content))
     end
 
+    def control?
+      !!@control_socket
+    end
+
     # Control requests have their own parent and routing identity.
     def recv_control
       data = @adapter.recv(@control_socket)
@@ -131,7 +136,7 @@ module IRuby
     def recv(socket_type)
       sock = check_socket_type(socket_type)
       data = @adapter.recv(sock)
-      return if data.nil? && socket_type == :reply
+      return if data.nil? && control? && socket_type == :reply
 
       @last_recvd_msg = unserialize(data)
     end
