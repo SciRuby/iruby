@@ -39,9 +39,10 @@ module IRuby
     # Sign using HMAC
     def sign(list)
       return '' unless @hmac
-      @hmac.reset
-      list.each {|m| @hmac.update(m) }
-      @hmac.hexdigest
+
+      hmac = @hmac.dup
+      list.each {|m| hmac.update(m) }
+      hmac.hexdigest
     end
   end
 end
