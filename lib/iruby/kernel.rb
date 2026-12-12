@@ -40,6 +40,7 @@ module IRuby
     def initialize(config_file, session_adapter_name=nil)
       @config = JSON.parse(File.read(config_file))
       IRuby.logger.debug("IRuby kernel start with config #{@config}")
+      @running_mutex = Mutex.new
       Kernel.instance = self
 
       @session = Session.new(@config, session_adapter_name)
@@ -123,7 +124,8 @@ module IRuby
     # @private
     def run
       send_status :starting
-      while @running
+      start_control_thread if @session.control?
+      while running?
         dispatch
       end
     ensure
@@ -131,6 +133,8 @@ module IRuby
     end
 
     def close
+      stop_running
+      @control_thread&.join
       @session&.close
       stop_parent_process_poller
     end
@@ -138,6 +142,8 @@ module IRuby
     # @private
     def dispatch
       msg = @session.recv(:reply)
+      return unless msg && running?
+
       IRuby.logger.debug "Kernel#dispatch: msg = #{msg}"
       type = msg[:header]['msg_type']
       raise "Unknown message type: #{msg.inspect}" unless type =~ /comm_|_request\Z/ && respond_to?(type)
@@ -272,7 +278,7 @@ module IRuby
     # @private
     def shutdown_request(msg)
       @session.send(:reply, :shutdown_reply, msg[:content])
-      @running = false
+      stop_running
     end
 
     # @private
@@ -308,6 +314,39 @@ module IRuby
     end
 
     private
+
+    def running?
+      @running_mutex.synchronize { @running }
+    end
+
+    def stop_running
+      @running_mutex.synchronize { @running = false }
+    end
+
+    def start_control_thread
+      @control_thread = Thread.start do
+        begin
+          while running?
+            msg = @session.recv_control
+            next unless msg
+
+            type = msg[:header]['msg_type']
+            unless type == 'shutdown_request'
+              IRuby.logger.warn "Unhandled control message: #{type}"
+              next
+            end
+
+            # Let the shell finish its current request and close the session.
+            # A timed shell receive will also return when the kernel is idle.
+            stop_running
+            content = { status: :ok, restart: msg[:content]['restart'] == true }
+            @session.send_control(msg, :shutdown_reply, content)
+          end
+        rescue StandardError => e
+          IRuby.logger.error "Control channel failed: #{e.message}"
+        end
+      end
+    end
 
     def init_parent_process_poller
       pid = ENV.fetch('JPY_PARENT_PID', 0).to_i

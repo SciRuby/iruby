@@ -8,6 +8,9 @@ module IRuby
   class Session
     include SessionSerialize
 
+    # Let the shell and control loops observe a shutdown request while idle.
+    SHUTDOWN_POLL_MS = 100
+
     def initialize(config, adapter_name=nil)
       @config = config
       @adapter = create_session_adapter(config, adapter_name)
@@ -53,16 +56,23 @@ module IRuby
       shell_port = config['shell_port']
       iopub_port = config['iopub_port']
       stdin_port = config['stdin_port']
+      control_port = config['control_port']
 
       @shell_socket, @shell_port = @adapter.make_router_socket(protocol, host, shell_port)
       @iopub_socket, @iopub_port = @adapter.make_pub_socket(protocol, host, iopub_port)
       @stdin_socket, @stdin_port = @adapter.make_router_socket(protocol, host, stdin_port)
-
       @sockets = {
         publish: @iopub_socket,
         reply:   @shell_socket,
         stdin:   @stdin_socket
       }
+
+      return unless control_port
+
+      @control_socket, @control_port = @adapter.make_router_socket(protocol, host, control_port)
+      @sockets[:control] = @control_socket
+      @adapter.set_receive_timeout(@shell_socket, SHUTDOWN_POLL_MS)
+      @adapter.set_receive_timeout(@control_socket, SHUTDOWN_POLL_MS)
     end
 
     def setup_heartbeat
@@ -97,20 +107,37 @@ module IRuby
                else
                  message_type == :stream ? "stream.#{content[:name]}" : message_type
                end
-      header = {
-        msg_type: message_type,
-        msg_id:   SecureRandom.uuid,
-        date:     Time.now.utc.iso8601,
-        username: 'kernel',
-        session:  @session_id,
-        version:  '5.0'
-      }
-      @adapter.send(sock, serialize(idents, header, metadata, content))
+      @adapter.send(sock, serialize(idents, make_header(message_type), metadata, content))
+    end
+
+    def control?
+      !!@control_socket
+    end
+
+    # Control requests have their own parent and routing identity.
+    def recv_control
+      data = @adapter.recv(@control_socket)
+      return unless data
+
+      begin
+        unserialize(data)
+      rescue StandardError => e
+        IRuby.logger.error "Invalid control message: #{e.message}"
+        nil
+      end
+    end
+
+    def send_control(request, message_type, content)
+      frames = serialize_frames(request[:idents], make_header(message_type),
+                                request[:header], nil, content)
+      @adapter.send(@control_socket, frames)
     end
 
     def recv(socket_type)
       sock = check_socket_type(socket_type)
       data = @adapter.recv(sock)
+      return if data.nil? && control? && socket_type == :reply
+
       @last_recvd_msg = unserialize(data)
     end
 
@@ -136,6 +163,17 @@ module IRuby
 
       @heartbeat_thread.kill
       @heartbeat_thread.join
+    end
+
+    def make_header(message_type)
+      {
+        msg_type: message_type,
+        msg_id:   SecureRandom.uuid,
+        date:     Time.now.utc.iso8601,
+        username: 'kernel',
+        session:  @session_id,
+        version:  '5.0'
+      }
     end
 
     def check_socket_type(socket_type)

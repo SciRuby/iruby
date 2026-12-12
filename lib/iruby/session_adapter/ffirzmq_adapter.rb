@@ -29,16 +29,24 @@ module IRuby
         end
       end
 
+      def set_receive_timeout(sock, milliseconds)
+        rc = sock.setsockopt(ZMQ::RCVTIMEO, milliseconds)
+        ZMQ::Util.error_check('zmq_setsockopt', rc)
+      end
+
       def recv(sock)
         msg = []
         while msg.empty? || sock.more_parts?
-          begin
-            frame = ''
-            rc = sock.recv_string(frame)
+          frame = ''
+          rc = sock.recv_string(frame)
+          if rc == -1
+            errno = ZMQ::Util.errno
+            next if zmq_errno?(:EINTR, errno)
+            return if msg.empty? && zmq_errno?(:EAGAIN, errno)
+
             ZMQ::Util.error_check('zmq_msg_recv', rc)
-            msg << frame
-          rescue
           end
+          msg << frame
         end
         msg
       end
