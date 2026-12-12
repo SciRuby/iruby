@@ -35,6 +35,9 @@ module IRuby
         end
       end
 
+      def set_receive_timeout(_sock, _milliseconds)
+      end
+
       def recv(sock)
         unless @recv_callback.nil?
           serialize(@recv_callback.call(sock))

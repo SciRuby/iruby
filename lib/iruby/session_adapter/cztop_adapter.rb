@@ -9,8 +9,18 @@ module IRuby
         sock << data
       end
 
+      def set_receive_timeout(sock, milliseconds)
+        if sock.respond_to?(:recv_timeout=)
+          sock.recv_timeout = milliseconds / 1000.0
+        else
+          sock.options.rcvtimeo = milliseconds
+        end
+      end
+
       def recv(sock)
         sock.receive
+      rescue IO::TimeoutError, Errno::EAGAIN
+        nil
       end
 
       def heartbeat_loop(sock)
