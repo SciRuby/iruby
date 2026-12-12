@@ -134,7 +134,7 @@ module IRubyTest
 
       assert_equal(1, replies.size)
       reply = replies.first
-      assert_equal([['client'], 'shutdown_reply', 'shutdown-1', { 'restart' => false }],
+      assert_equal([['client'], 'shutdown_reply', 'shutdown-1', { 'status' => 'ok', 'restart' => false }],
                    [reply[:idents], reply[:header]['msg_type'],
                     reply[:parent_header]['msg_id'], reply[:content]])
     end

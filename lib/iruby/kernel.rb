@@ -339,7 +339,8 @@ module IRuby
             # Let the shell finish its current request and close the session.
             # A timed shell receive will also return when the kernel is idle.
             stop_running
-            @session.send_control(msg, :shutdown_reply, msg[:content])
+            content = { status: :ok, restart: msg[:content]['restart'] == true }
+            @session.send_control(msg, :shutdown_reply, content)
           end
         rescue StandardError => e
           IRuby.logger.error "Control channel failed: #{e.message}"
