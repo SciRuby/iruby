@@ -317,7 +317,7 @@ module IRuby
       when /mswin/, /mingw/
         # TODO
       else
-        @parent_poller = start_parent_process_pollar_unix
+        @parent_poller = start_parent_process_pollar_unix(pid)
       end
     end
 
@@ -328,13 +328,17 @@ module IRuby
       @parent_poller.join
     end
 
-    def start_parent_process_pollar_unix
+    def start_parent_process_pollar_unix(parent_pid)
+      # An orphan is re-parented to init or to the nearest subreaper (e.g.
+      # systemd --user), so watch for any change of the parent. If
+      # JPY_PARENT_PID isn't the direct parent, fall back to watching for init.
+      parent_pid = nil unless Process.ppid == parent_pid
       Thread.start do
         IRuby.logger.warn("parent process poller thread started.")
         loop do
           begin
             current_ppid = Process.ppid
-            if current_ppid == 1
+            if parent_pid ? current_ppid != parent_pid : current_ppid == 1
               IRuby.logger.warn("parent process appears to exited, shutting down.")
               exit!(1)
             end
