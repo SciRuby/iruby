@@ -181,8 +181,10 @@ module IRubyTest
       end
     end
 
-    def test_exits_when_reparented_to_a_subreaper
-      ppids = [4242, 4242, 1234]
+    data('direct parent', [4242, 4242, 1234])
+    data('wrapper launch', [999, 1234, 1])
+    def test_exits_when_parent_is_lost(ppids)
+      ppids = ppids.dup
 
       assert_rr do
         stub(Process).ppid { ppids.shift || flunk('unexpected PPID read') }
