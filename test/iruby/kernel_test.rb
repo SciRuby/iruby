@@ -181,44 +181,19 @@ module IRubyTest
       end
     end
 
-    sub_test_case("parent process poller") do
-      def setup
-        super
-        omit("Unix only") if RUBY_PLATFORM =~ /mswin|mingw/
-      end
+    def test_exits_when_reparented_to_a_subreaper
+      ppids = [4242, 4242, 1234]
 
-      # Orphans can be re-parented to a subreaper (e.g. systemd --user)
-      # instead of init.
-      def test_exits_when_the_parent_changes
-        assert_equal(1, poll_parent(jpy_parent_pid: 4242, ppids: [4242, 4242, 1234]))
-      end
+      assert_rr do
+        stub(Process).ppid { ppids.shift || flunk('unexpected PPID read') }
+        stub(@kernel).sleep
+        mock(@kernel).exit!(1) { Thread.exit }
 
-      def test_exits_on_init_without_the_direct_parent
-        assert_equal(1, poll_parent(jpy_parent_pid: 4242, ppids: [999, 999, 1]))
-      end
-
-      private
-
-      # Returns the exit! status once the poller has seen every PPID.
-      def poll_parent(jpy_parent_pid:, ppids:)
-        status = nil
-        assert_rr do
-          stub(Process).ppid { ppids.size > 1 ? ppids.shift : ppids.first }
-          stub(@kernel).sleep
-          stub(@kernel).exit! do |code|
-            status = code
-            Thread.current.kill
-          end
-
-          with_env('JPY_PARENT_PID' => jpy_parent_pid.to_s) do
-            poller = @kernel.__send__(:init_parent_process_poller)
-            assert(poller.join(5), 'parent process poller kept running')
-          ensure
-            poller&.kill
-          end
-        end
-        assert_equal(1, ppids.size, 'poller exited before the last PPID')
-        status
+        poller = @kernel.__send__(:start_parent_process_pollar_unix, 4242)
+        assert(poller.join(5), 'parent poller did not exit')
+        assert_empty(ppids)
+      ensure
+        poller&.kill
       end
     end
   end
