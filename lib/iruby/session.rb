@@ -8,6 +8,9 @@ module IRuby
   class Session
     include SessionSerialize
 
+    # Let the shell and control loops observe a shutdown request while idle.
+    SHUTDOWN_POLL_MS = 100
+
     def initialize(config, adapter_name=nil)
       @config = config
       @adapter = create_session_adapter(config, adapter_name)
@@ -66,6 +69,9 @@ module IRuby
         stdin:   @stdin_socket,
         control: @control_socket
       }
+
+      @adapter.set_receive_timeout(@shell_socket, SHUTDOWN_POLL_MS)
+      @adapter.set_receive_timeout(@control_socket, SHUTDOWN_POLL_MS)
     end
 
     def setup_heartbeat
@@ -103,11 +109,17 @@ module IRuby
       @adapter.send(sock, serialize(idents, make_header(message_type), metadata, content))
     end
 
-    # Control requests are handled on their own thread. They don't become
-    # the parent of shell replies and output, so they are received and
-    # answered here instead of through #recv and #send.
+    # Control requests have their own parent and routing identity.
     def recv_control
-      unserialize(@adapter.recv(@control_socket))
+      data = @adapter.recv(@control_socket)
+      return unless data
+
+      begin
+        unserialize(data)
+      rescue StandardError => e
+        IRuby.logger.error "Invalid control message: #{e.message}"
+        nil
+      end
     end
 
     def send_control(request, message_type, content)
@@ -119,6 +131,8 @@ module IRuby
     def recv(socket_type)
       sock = check_socket_type(socket_type)
       data = @adapter.recv(sock)
+      return if data.nil? && socket_type == :reply
+
       @last_recvd_msg = unserialize(data)
     end
 

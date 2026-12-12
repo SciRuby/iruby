@@ -40,6 +40,7 @@ module IRuby
     def initialize(config_file, session_adapter_name=nil)
       @config = JSON.parse(File.read(config_file))
       IRuby.logger.debug("IRuby kernel start with config #{@config}")
+      @running_mutex = Mutex.new
       Kernel.instance = self
 
       @session = Session.new(@config, session_adapter_name)
@@ -122,10 +123,9 @@ module IRuby
 
     # @private
     def run
-      @run_thread = Thread.current
-      start_control_thread
       send_status :starting
-      while @running
+      start_control_thread
+      while running?
         dispatch
       end
     ensure
@@ -133,7 +133,8 @@ module IRuby
     end
 
     def close
-      stop_control_thread
+      stop_running
+      @control_thread&.join
       @session&.close
       stop_parent_process_poller
     end
@@ -141,6 +142,8 @@ module IRuby
     # @private
     def dispatch
       msg = @session.recv(:reply)
+      return unless msg && running?
+
       IRuby.logger.debug "Kernel#dispatch: msg = #{msg}"
       type = msg[:header]['msg_type']
       raise "Unknown message type: #{msg.inspect}" unless type =~ /comm_|_request\Z/ && respond_to?(type)
@@ -275,7 +278,7 @@ module IRuby
     # @private
     def shutdown_request(msg)
       @session.send(:reply, :shutdown_reply, msg[:content])
-      @running = false
+      stop_running
     end
 
     # @private
@@ -312,39 +315,36 @@ module IRuby
 
     private
 
-    # Jupyter clients send shutdown_request on the control channel, which
-    # stays responsive while the shell is busy or waiting for a request.
-    def start_control_thread
-      @control_thread = Thread.start do
-        loop do
-          begin
-            msg = @session.recv_control
-          rescue => e
-            IRuby.logger.error "Invalid control message: #{e.message}"
-            next
-          end
-
-          type = msg[:header]['msg_type']
-          unless type == 'shutdown_request'
-            IRuby.logger.warn "Unhandled control message: #{type}"
-            next
-          end
-
-          @session.send_control(msg, :shutdown_reply, msg[:content])
-          @running = false
-          # Kernel#run may be blocked on the shell socket or running a cell.
-          # Killing it still runs its ensure, which closes the session.
-          @run_thread.kill
-          break
-        end
-      end
+    def running?
+      @running_mutex.synchronize { @running }
     end
 
-    def stop_control_thread
-      return unless @control_thread&.alive?
+    def stop_running
+      @running_mutex.synchronize { @running = false }
+    end
 
-      @control_thread.kill
-      @control_thread.join
+    def start_control_thread
+      @control_thread = Thread.start do
+        begin
+          while running?
+            msg = @session.recv_control
+            next unless msg
+
+            type = msg[:header]['msg_type']
+            unless type == 'shutdown_request'
+              IRuby.logger.warn "Unhandled control message: #{type}"
+              next
+            end
+
+            # Let the shell finish its current request and close the session.
+            # A timed shell receive will also return when the kernel is idle.
+            stop_running
+            @session.send_control(msg, :shutdown_reply, msg[:content])
+          end
+        rescue StandardError => e
+          IRuby.logger.error "Control channel failed: #{e.message}"
+        end
+      end
     end
 
     def init_parent_process_poller

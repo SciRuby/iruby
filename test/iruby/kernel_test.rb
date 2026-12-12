@@ -1,3 +1,5 @@
+require "timeout"
+
 module IRubyTest
   class KernelTest < TestBase
     def setup
@@ -104,8 +106,7 @@ module IRubyTest
                                  { msg_type: 'shutdown_request', msg_id: 'shutdown-1' },
                                  {}, { restart: false })
       control = Queue.new
-      control << request
-      shell = Queue.new
+      shell_waiting = Queue.new
 
       replies = []
       adapter.send_callback = ->(sock, msg) do
@@ -113,9 +114,19 @@ module IRubyTest
       end
 
       assert_rr do
-        stub(adapter).recv { |sock| (sock.port == control_port ? control : shell).pop }
+        stub(adapter).recv do |sock|
+          sleep 0.01
+          if sock.port == control_port
+            control.pop unless control.empty?
+          else
+            shell_waiting << true if shell_waiting.empty?
+            nil
+          end
+        end
 
         runner = Thread.new { @kernel.run }
+        Timeout.timeout(5) { shell_waiting.pop }
+        control << request
         assert(runner.join(5), 'Kernel#run kept waiting for shell requests')
       ensure
         runner&.kill
