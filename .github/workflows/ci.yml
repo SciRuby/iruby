@@ -57,23 +57,23 @@ jobs:
           GEMFILE
           BUNDLE_GEMFILE=Gemfile.irb bundle install --jobs 4 --retry 3
 
-      - name: Install ffi 1.6.x (if Ruby 2.6)
+      - name: Install ffi (if Ruby 2.6)
         if: |
           matrix.ruby == '2.6'
         run: |
           cat <<GEMFILE > Gemfile.irb
           source 'https://rubygems.org'
-          gem 'ffi', '~> 1.6.0'
+          gem 'ffi', '~> 1.17.4'
           GEMFILE
           BUNDLE_GEMFILE=Gemfile.irb bundle install --jobs 4 --retry 3
 
-      - name: Install ffi 1.6.x and irb < 1.4.3 (if Ruby 2.5)
+      - name: Install ffi and irb < 1.4.3 (if Ruby 2.5)
         if: |
           matrix.ruby == '2.5'
         run: |
           cat <<GEMFILE > Gemfile.irb
           source 'https://rubygems.org'
-          gem 'ffi', '~> 1.6.0'
+          gem 'ffi', '~> 1.17.4'
           gem 'irb', '< 1.4.3'
           GEMFILE
           BUNDLE_GEMFILE=Gemfile.irb bundle install --jobs 4 --retry 3
