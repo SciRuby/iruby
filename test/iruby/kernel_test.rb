@@ -180,5 +180,23 @@ module IRubyTest
         end
       end
     end
+
+    data('direct parent', [4242, 4242, 1234])
+    data('wrapper launch', [999, 1234, 1])
+    def test_exits_when_parent_is_lost(ppids)
+      ppids = ppids.dup
+
+      assert_rr do
+        stub(Process).ppid { ppids.shift || flunk('unexpected PPID read') }
+        stub(@kernel).sleep
+        mock(@kernel).exit!(1) { Thread.exit }
+
+        poller = @kernel.__send__(:start_parent_process_pollar_unix, 4242)
+        assert(poller.join(5), 'parent poller did not exit')
+        assert_empty(ppids)
+      ensure
+        poller&.kill
+      end
+    end
   end
 end
