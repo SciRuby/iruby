@@ -30,6 +30,17 @@ module IRubyTest
       end
     end
 
+    def test_select_adapter_class_with_omq
+      assert_rr do
+        stub(IRuby::SessionAdapter::FfirzmqAdapter).available? { false }
+        stub(IRuby::SessionAdapter::CztopAdapter).available? { false }
+        stub(IRuby::SessionAdapter::OmqAdapter).available? { true }
+
+        cls = IRuby::SessionAdapter.select_adapter_class
+        assert_equal IRuby::SessionAdapter::OmqAdapter, cls
+      end
+    end
+
     def test_select_adapter_class_with_env
       with_env('IRUBY_SESSION_ADAPTER' => 'cztop') do
         assert_rr do
@@ -53,6 +64,20 @@ module IRubyTest
 
         assert_rr do
           stub(IRuby::SessionAdapter::FfirzmqAdapter).available? { false }
+          assert_raises IRuby::SessionAdapterNotFound do
+            IRuby::SessionAdapter.select_adapter_class
+          end
+        end
+      end
+
+      with_env('IRUBY_SESSION_ADAPTER' => 'omq') do
+        assert_rr do
+          stub(IRuby::SessionAdapter::OmqAdapter).available? { true }
+          assert_equal IRuby::SessionAdapter::OmqAdapter, IRuby::SessionAdapter.select_adapter_class
+        end
+
+        assert_rr do
+          stub(IRuby::SessionAdapter::OmqAdapter).available? { false }
           assert_raises IRuby::SessionAdapterNotFound do
             IRuby::SessionAdapter.select_adapter_class
           end
