@@ -99,6 +99,9 @@ jobs:
         env:
           ADAPTERS: cztop ffi-rzmq
         run: |
+          if ruby -e 'exit(Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("3.3"))'; then
+            ADAPTERS="$ADAPTERS omq"
+          fi
           for adapter in $ADAPTERS; do
             export IRUBY_TEST_SESSION_ADAPTER_NAME=$adapter
             micromamba run -n iruby-ci bundle exec rake test TESTOPTS="-v"

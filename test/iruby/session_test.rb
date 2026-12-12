@@ -22,6 +22,8 @@ module IRubyTest
                         IRuby::SessionAdapter::CztopAdapter
                       when 'ffi-rzmq'
                         IRuby::SessionAdapter::FfirzmqAdapter
+                      when 'omq'
+                        IRuby::SessionAdapter::OmqAdapter
                       else
                         flunk "Unknown session adapter: #{adapter_name.inspect}"
                       end
@@ -32,7 +34,7 @@ module IRubyTest
 
     def test_new_with_session_adapter_closes_heartbeat
       adapter_name = ENV['IRUBY_TEST_SESSION_ADAPTER_NAME']
-      omit("ffi-rzmq only") unless adapter_name == 'ffi-rzmq'
+      omit("ffi-rzmq and omq only") unless %w[ffi-rzmq omq].include?(adapter_name)
 
       session = IRuby::Session.new(@session_config, adapter_name)
 
@@ -46,6 +48,7 @@ module IRubyTest
       assert_rr do
         stub(IRuby::SessionAdapter::CztopAdapter).available? { false }
         stub(IRuby::SessionAdapter::FfirzmqAdapter).available? { false }
+        stub(IRuby::SessionAdapter::OmqAdapter).available? { false }
         stub(IRuby::SessionAdapter::TestAdapter).available? { false }
         assert_raises IRuby::SessionAdapterNotFound do
           IRuby::Session.new(@session_config)

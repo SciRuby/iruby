@@ -21,6 +21,7 @@ The following requirements are automatically installed.
 The following dependencies are optional.
 
 - [Pry][Pry], if you want to use [Pry][Pry] instead of IRB for the code execution backend
+- [OMQ](https://github.com/zeromq/omq.rb), if you want to run IRuby without libzmq (Ruby 3.3+)
 
 ### Installing Jupyter Notebook and/or JupyterLab
 
@@ -137,6 +138,20 @@ If both ffi-rzmq and cztop are installed, ffi-rzmq is used. If you prefer cztop,
 
 ```sh
 export IRUBY_SESSION_ADAPTER="cztop"
+```
+
+### Note for using with OMQ
+
+[OMQ](https://github.com/zeromq/omq.rb) is a pure Ruby ZeroMQ implementation. It needs no libzmq or C extension, and requires Ruby 3.3 or newer.
+
+```sh
+gem install omq
+```
+
+IRuby uses OMQ when neither ffi-rzmq nor cztop can be loaded. To prefer OMQ, set the following environment variable.
+
+```sh
+export IRUBY_SESSION_ADAPTER="omq"
 ```
 
 ## Backends
