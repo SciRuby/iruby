@@ -67,6 +67,7 @@ module IRubyTest
                      :REP,
                      :ROUTER,
                      :ROUTER,
+                     :ROUTER,
                    ],
                    adapter.closed_sockets.map(&:type).sort_by(&:to_s))
       refute(session.instance_variable_get(:@heartbeat_thread).alive?)

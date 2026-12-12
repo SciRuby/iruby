@@ -5,8 +5,13 @@ module IRuby
     private
 
     def serialize(idents, header, metadata = nil, content)
+      parent_header = @last_recvd_msg ? @last_recvd_msg[:header] : {}
+      serialize_frames(idents, header, parent_header, metadata, content)
+    end
+
+    def serialize_frames(idents, header, parent_header, metadata, content)
       msg = [JSON.generate(header),
-             JSON.generate(@last_recvd_msg ? @last_recvd_msg[:header] : {}),
+             JSON.generate(parent_header),
              JSON.generate(metadata || {}),
              JSON.generate(content || {})]
       frames = ([*idents].compact.map(&:to_s) << DELIM << sign(msg)) + msg

@@ -53,15 +53,18 @@ module IRuby
       shell_port = config['shell_port']
       iopub_port = config['iopub_port']
       stdin_port = config['stdin_port']
+      control_port = config['control_port']
 
       @shell_socket, @shell_port = @adapter.make_router_socket(protocol, host, shell_port)
       @iopub_socket, @iopub_port = @adapter.make_pub_socket(protocol, host, iopub_port)
       @stdin_socket, @stdin_port = @adapter.make_router_socket(protocol, host, stdin_port)
+      @control_socket, @control_port = @adapter.make_router_socket(protocol, host, control_port)
 
       @sockets = {
         publish: @iopub_socket,
         reply:   @shell_socket,
-        stdin:   @stdin_socket
+        stdin:   @stdin_socket,
+        control: @control_socket
       }
     end
 
@@ -97,15 +100,20 @@ module IRuby
                else
                  message_type == :stream ? "stream.#{content[:name]}" : message_type
                end
-      header = {
-        msg_type: message_type,
-        msg_id:   SecureRandom.uuid,
-        date:     Time.now.utc.iso8601,
-        username: 'kernel',
-        session:  @session_id,
-        version:  '5.0'
-      }
-      @adapter.send(sock, serialize(idents, header, metadata, content))
+      @adapter.send(sock, serialize(idents, make_header(message_type), metadata, content))
+    end
+
+    # Control requests are handled on their own thread. They don't become
+    # the parent of shell replies and output, so they are received and
+    # answered here instead of through #recv and #send.
+    def recv_control
+      unserialize(@adapter.recv(@control_socket))
+    end
+
+    def send_control(request, message_type, content)
+      frames = serialize_frames(request[:idents], make_header(message_type),
+                                request[:header], nil, content)
+      @adapter.send(@control_socket, frames)
     end
 
     def recv(socket_type)
@@ -136,6 +144,17 @@ module IRuby
 
       @heartbeat_thread.kill
       @heartbeat_thread.join
+    end
+
+    def make_header(message_type)
+      {
+        msg_type: message_type,
+        msg_id:   SecureRandom.uuid,
+        date:     Time.now.utc.iso8601,
+        username: 'kernel',
+        session:  @session_id,
+        version:  '5.0'
+      }
     end
 
     def check_socket_type(socket_type)
