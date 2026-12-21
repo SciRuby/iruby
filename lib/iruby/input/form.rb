@@ -22,11 +22,11 @@ module IRuby
             $(this).off('remove', remove);
 
             $('[data-iruby-key]').each(function() {
-              if ($(this).data('iruby-key')) {
-                var value = $(this).data('iruby-value');
-                if (value) {
-                  result[$(this).data('iruby-key')] = value;
-                }
+              var field = $(this);
+              var key = field.data('iruby-key');
+              var value = field.hasClass('iruby-field') ? field.val() : field.data('iruby-value');
+              if (key && value) {
+                result[key] = value;
               }
             });
 
