@@ -13,11 +13,13 @@ module IRuby
       b.local_variable_set(:_ih, In)  unless b.local_variable_defined?(:_ih)
       b.local_variable_set(:_oh, Out) unless b.local_variable_defined?(:_oh)
 
-      out = super
+      return super unless store_history
 
       # TODO Add IRuby.cache_size which controls the size of the Out array
       # and sets the oldest entries and _<n> variables to nil.
-      if store_history
+      begin
+        out = super
+      ensure
         b.local_variable_set("_o#{Out.size}", out)
         b.local_variable_set("_i#{In.size}", code)
 
@@ -31,8 +33,6 @@ module IRuby
         b.local_variable_set(:_ii,  In[-2])
         b.local_variable_set(:_i,   In[-1])
       end
-
-      out
     end
   end
 
