@@ -1,7 +1,18 @@
 module IRubyTest
   class PlainBackendTest < IRubyTest::TestBase
     def setup
+      @input_history_size = IRuby::In.size
+      @output_history_size = IRuby::Out.size
+      @recent_outputs = IRuby::History.const_get(:RECENT_OUTPUTS)
+      @saved_recent_outputs = @recent_outputs.dup
       @plainbackend = IRuby::PlainBackend.new
+    end
+
+    def teardown
+      IRuby::In.slice!(@input_history_size..-1)
+      IRuby::Out.slice!(@output_history_size..-1)
+      @recent_outputs.replace(@saved_recent_outputs)
+      super
     end
 
     def test_eval_one_plus_two
@@ -18,9 +29,22 @@ module IRubyTest
       assert_equal [nil, 3], IRuby::Out[index, 2]
       assert_nil @plainbackend.eval_binding.local_variable_get("_o#{index}")
       assert_equal 3, @plainbackend.eval_binding.local_variable_get("_o#{index + 1}")
-    ensure
-      IRuby::In.slice!(index..-1)
-      IRuby::Out.slice!(index..-1)
+    end
+
+    def test_failed_cell_preserves_recent_outputs
+      index = IRuby::Out.size
+      @plainbackend.eval("40", true)
+      @plainbackend.eval("41", true)
+      @plainbackend.eval("42", true)
+
+      assert_raise(RuntimeError) { @plainbackend.eval('raise "failed"', true) }
+      assert_equal [42, 41, 40], @plainbackend.eval("[_, __, ___]", false)
+
+      assert_equal 43, @plainbackend.eval("43", true)
+      assert_equal [43, 42, 41], @plainbackend.eval("[_, __, ___]", false)
+      assert_equal [40, 41, 42, nil, 43], IRuby::Out[index, 5]
+      assert_nil @plainbackend.eval_binding.local_variable_get("_o#{index + 3}")
+      assert_equal 43, @plainbackend.eval_binding.local_variable_get("_o#{index + 4}")
     end
 
     def test_include_module

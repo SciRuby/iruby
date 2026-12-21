@@ -7,6 +7,9 @@ module IRuby
   self.silent_assignment = false
 
   module History
+    RECENT_OUTPUTS = [nil, nil, nil]
+    private_constant :RECENT_OUTPUTS
+
     def eval(code, store_history)
       b = eval_binding
 
@@ -26,13 +29,18 @@ module IRuby
         Out << out
         In << code
 
-        b.local_variable_set(:___,  Out[-3])
-        b.local_variable_set(:__,   Out[-2])
-        b.local_variable_set(:_,    Out[-1])
         b.local_variable_set(:_iii, In[-3])
         b.local_variable_set(:_ii,  In[-2])
         b.local_variable_set(:_i,   In[-1])
       end
+
+      # Failed cells occupy a numbered slot without replacing previous results.
+      RECENT_OUTPUTS.shift
+      RECENT_OUTPUTS << out
+      b.local_variable_set(:___, RECENT_OUTPUTS[0])
+      b.local_variable_set(:__,  RECENT_OUTPUTS[1])
+      b.local_variable_set(:_,   RECENT_OUTPUTS[2])
+      out
     end
   end
 
