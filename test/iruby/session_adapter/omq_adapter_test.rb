@@ -1,5 +1,6 @@
 require_relative 'session_adapter_test_base'
 require 'iruby'
+require 'open3'
 require 'socket'
 require 'timeout'
 
@@ -132,25 +133,48 @@ module IRubyTest
         @session_adapter.close
       end
 
-      # A client that stops reading IOPub must not hang kernel shutdown.
-      def test_close_with_stalled_subscriber
-        port = free_port
-        pub, = @session_adapter.make_pub_socket('tcp', '127.0.0.1', port)
-        sub = subscriber(port, recv_hwm: 1)
-        wait_for_subscription(pub, sub)
+      # Publishes to a subscriber that stops reading, then closes and exits.
+      STALLED_PUBLISHER = <<~'RUBY'.freeze
+        require 'iruby'
+        require 'io/wait'
+
+        $stdout.sync = true
+        adapter = IRuby::SessionAdapter.select_adapter_class('omq').new({})
+        pub, = adapter.make_pub_socket('tcp', '127.0.0.1', Integer(ARGV.fetch(0)))
+
+        # Probe until the test says that the subscriber got one.
+        adapter.send(pub, ['probe']) until $stdin.wait_readable(0.05)
 
         # More than the socket buffers hold, so some output stays queued.
-        200.times { @session_adapter.send(pub, ['x' * 100_000]) }
+        200.times { adapter.send(pub, ['x' * 100_000]) }
+
+        adapter.close_socket(pub)
+        adapter.close
+        puts 'closed'
+      RUBY
+
+      # A client that stops reading IOPub must not hang kernel shutdown.
+      # OMQ sends queued output in the background after #close, and waits
+      # for that when the process exits, so this times the exit.
+      def test_exit_with_stalled_subscriber
+        port = free_port
+        sub = subscriber(port, recv_hwm: 1)
+        stdin, stdout, publisher =
+          Open3.popen2(RUBY, "-I#{LIB_DIR}", '-e', STALLED_PUBLISHER, port.to_s)
+
+        assert_equal(['probe'], sub.receive(timeout: 10))
+        stdin.puts
+        assert_equal("closed\n", Timeout.timeout(10) { stdout.gets })
 
         started = now
-        closer = Thread.new do
-          @session_adapter.close_socket(pub)
-          @session_adapter.close
-        end
-        assert(closer.join(adapter_class::LINGER + 3), 'close hung with a stalled subscriber')
-        assert_operator(now - started, :<, adapter_class::LINGER + 1)
+        assert(publisher.join(adapter_class::LINGER + 2), 'exit hung with a stalled subscriber')
+        assert_predicate(publisher.value, :success?)
+        # An earlier exit means that no output was left to wait for.
+        assert_operator(now - started, :>, adapter_class::LINGER / 2.0)
       ensure
-        closer&.join
+        kill_process(publisher) if publisher
+        stdin&.close
+        stdout&.close
         sub&.close
       end
 
@@ -190,6 +214,14 @@ module IRubyTest
 
       def now
         Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      end
+
+      def kill_process(waiter)
+        Process.kill(:KILL, waiter.pid) if waiter.alive?
+      rescue Errno::ESRCH
+        # It exited meanwhile.
+      ensure
+        waiter.join(5)
       end
     end
   end
