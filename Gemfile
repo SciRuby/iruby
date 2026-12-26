@@ -17,6 +17,7 @@ end
 
 group :test do
   gem 'cztop'
+  gem 'omq' if RUBY_VERSION >= '3.3'
 end
 
 # Tests are failing on Ruby 3.3 because warnings related to OpenStruct are being written to the standard error output.
