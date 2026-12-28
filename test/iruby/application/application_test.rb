@@ -13,7 +13,6 @@ module IRubyTest::ApplicationTests
       assert_match(/^register\b/, out)
       assert_match(/^unregister\b/, out)
       assert_match(/^kernel\b/, out)
-      assert_match(/^console\b/, out)
     end
 
     def test_no_subcommand_shows_help
@@ -31,9 +30,10 @@ module IRubyTest::ApplicationTests
 
     def test_unknown_subcommand
       out, status = Open3.capture2e(*iruby_command("matz"))
-      refute status.success?
+      assert_equal 1, status.exitstatus
       assert_match(/^Invalid subcommand name: matz$/, out)
       assert_match(/^Subcommands$/, out)
+      assert_not_match(/IRuby::InvalidSubcommandError/, out)
     end
   end
 end

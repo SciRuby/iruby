@@ -51,7 +51,7 @@ module IRubyTest::ApplicationTests
 
         add_kernel_options(boot_file)
 
-        out, status = Open3.capture2e(*iruby_command("console"), in: :close)
+        out, status = Open3.capture2e("jupyter", "console", "--kernel=#{DEFAULT_KERNEL_NAME}", in: :close)
         assert status.success?
         assert_match(/^!!! LOG LEVEL IS INFO: true$/, out)
       end
@@ -66,7 +66,7 @@ module IRubyTest::ApplicationTests
 
         add_kernel_options("--debug", boot_file)
 
-        out, status = Open3.capture2e(*iruby_command("console"), in: :close)
+        out, status = Open3.capture2e("jupyter", "console", "--kernel=#{DEFAULT_KERNEL_NAME}", in: :close)
         assert status.success?
         assert_match(/^!!! LOG LEVEL IS DEBUG: true$/, out)
       end
@@ -83,7 +83,7 @@ module IRubyTest::ApplicationTests
 
         add_kernel_options("--log=#{log_file}", boot_file)
 
-        _out, status = Open3.capture2e(*iruby_command("console"), in: :close)
+        _out, status = Open3.capture2e("jupyter", "console", "--kernel=#{DEFAULT_KERNEL_NAME}", in: :close)
         assert status.success?
         assert_path_exist log_file
         assert_match(/\bINFO -- bootfile: !!! LOG MESSAGE FROM BOOT FILE !!!$/, File.read(log_file))
