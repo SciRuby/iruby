@@ -52,13 +52,15 @@ module IRuby
 
       opts.order!(argv)
 
-      if argv.length == 0 || argv[0].start_with?("-")
-        # If no subcommand is given, we use the console
+      if argv.empty?
+        print_help(opts)
+        exit
+      elsif argv[0].start_with?("-")
         argv = ["console", *argv]
       end
 
       begin
-        parse_sub_command(argv) if argv.length > 0
+        parse_sub_command(argv)
       rescue InvalidSubcommandError => err
         $stderr.puts err.message
         print_help(opts, $stderr)

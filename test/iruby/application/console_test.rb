@@ -77,21 +77,5 @@ module IRubyTest::ApplicationTests
         assert_match(/\b(?:No such kernel named|Could not find kernel) '?#{Regexp.escape(kernel_name)}'?(?=\W|\z)/, out)
       end
     end
-
-    sub_test_case("no subcommand") do
-      def setup
-        super do
-          ensure_iruby_kernel_is_installed
-          yield
-        end
-      end
-
-      test("Run jupyter console command with the default IRuby kernel") do
-        out, status = Open3.capture2e(*iruby_command, in: :close)
-        assert status.success?
-        assert_match(/^Jupyter console [\d\.]+$/, out)
-        assert_match(/^#{Regexp.escape("IRuby #{IRuby::VERSION}")}\b/, out)
-      end
-    end
   end
 end

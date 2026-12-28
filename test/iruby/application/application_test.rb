@@ -16,6 +16,13 @@ module IRubyTest::ApplicationTests
       assert_match(/^console\b/, out)
     end
 
+    def test_no_subcommand_shows_help
+      help, _status = Open3.capture2e(*iruby_command("--help"))
+      out, status = Open3.capture2e(*iruby_command)
+      assert status.success?, out
+      assert_equal help, out
+    end
+
     def test_version
       out, status = Open3.capture2e(*iruby_command("--version"))
       assert status.success?
