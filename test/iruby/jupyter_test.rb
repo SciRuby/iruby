@@ -12,26 +12,33 @@ module IRubyTest
     sub_test_case("without JUPYTER_DATA_DIR environment variable") do
       def setup
         with_env("JUPYTER_DATA_DIR" => nil) do
-          @kernelspec_dir = IRuby::Jupyter.kernelspec_dir
           yield
         end
       end
 
       def test_default_windows
-        windows_only
-        appdata = IRuby::Jupyter.send :windows_user_appdata
-        assert_equal(File.join(appdata, 'jupyter/kernels'), @kernelspec_dir)
+        stub(IRuby::Jupyter).windows? { true }
+        stub(IRuby::Jupyter).jupyter_data_dir { 'C:/Jupyter' }
+        assert_equal('C:/Jupyter/kernels', IRuby::Jupyter.kernelspec_dir)
+      end
+
+      def test_windows_falls_back_to_appdata
+        stub(IRuby::Jupyter).windows? { true }
+        stub(IRuby::Jupyter).jupyter_data_dir { nil }
+        with_env('APPDATA' => 'C:/Roaming') do
+          assert_equal('C:/Roaming/jupyter/kernels', IRuby::Jupyter.kernelspec_dir)
+        end
       end
 
       def test_default_apple
         apple_only
-        assert_equal(File.expand_path('~/Library/Jupyter/kernels'), @kernelspec_dir)
+        assert_equal(File.expand_path('~/Library/Jupyter/kernels'), IRuby::Jupyter.kernelspec_dir)
       end
 
       def test_default_unix
         unix_only
         with_env('XDG_DATA_HOME' => nil) do
-          assert_equal(File.expand_path('~/.local/share/jupyter/kernels'), @kernelspec_dir)
+          assert_equal(File.expand_path('~/.local/share/jupyter/kernels'), IRuby::Jupyter.kernelspec_dir)
         end
       end
     end
