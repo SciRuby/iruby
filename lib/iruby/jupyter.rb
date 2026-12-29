@@ -9,7 +9,10 @@ module IRuby
 
         case
         when windows?
-          appdata = windows_user_appdata
+          data_dir = jupyter_data_dir
+          return data_dir if data_dir
+
+          appdata = ENV.fetch('APPDATA', '')
           if !appdata.empty?
             File.join(appdata, 'jupyter')
           else
@@ -32,40 +35,12 @@ module IRuby
 
       private
 
-      # returns %APPDATA%
-      def windows_user_appdata
-        require 'fiddle/import'
-        check_windows
-        path = Fiddle::Pointer.malloc(2 * 300) # uint16_t[300]
-        csidl_appdata = 0x001a
-        case call_SHGetFolderPathW(Fiddle::NULL, csidl_appdata, Fiddle::NULL, 0, path)
-        when 0
-          len = (1 ... (path.size/2)).find {|i| path[2*i, 2] == "\0\0" }
-          path = path.to_str(2*len).encode(Encoding::UTF_8, Encoding::UTF_16LE)
-        else
-          ENV.fetch('APPDATA', '')
-        end
-      end
-
-      def call_SHGetFolderPathW(hwnd, csidl, hToken, dwFlags, pszPath)
-        require 'fiddle/import'
-        shell32 = Fiddle::Handle.new('shell32')
-        func = Fiddle::Function.new(
-          shell32['SHGetFolderPathW'],
-          [
-            Fiddle::TYPE_VOIDP,
-            Fiddle::TYPE_INT,
-            Fiddle::TYPE_VOIDP,
-            Fiddle::TYPE_INT,
-            Fiddle::TYPE_VOIDP
-          ],
-          Fiddle::TYPE_INT,
-          Fiddle::Importer.const_get(:CALL_TYPE_TO_ABI)[:stdcall])
-        func.(hwnd, csidl, hToken, dwFlags, pszPath)
-      end
-
-      def check_windows
-        raise 'the current platform is not Windows' unless windows?
+      def jupyter_data_dir
+        env = { 'PYTHONIOENCODING' => 'utf-8' }
+        data_dir = IO.popen([env, 'jupyter', '--data-dir'], 'r:UTF-8', err: File::NULL, &:read).chomp
+        data_dir if $?.success? && !data_dir.empty?
+      rescue Errno::ENOENT
+        nil
       end
 
       def windows?
