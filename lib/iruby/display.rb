@@ -162,19 +162,6 @@ module IRuby
       end
     end
 
-    private def render_by_to_iruby(data, obj)
-      if obj.respond_to?(:to_iruby)
-        result = obj.to_iruby
-        mime, rep = case result
-                    when Array
-                      result
-                    else
-                      [nil, result]
-                    end
-        data[mime] = rep
-      end
-    end
-
     class Representation
       attr_reader :object, :options
 
