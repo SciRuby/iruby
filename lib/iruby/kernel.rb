@@ -296,21 +296,17 @@ module IRuby
 
     # @private
     def comm_open(msg)
-      comm_id = msg[:content]['comm_id']
-      target_name = msg[:content]['target_name']
-      Comm.comm[comm_id] = Comm.target[target_name].new(target_name, comm_id)
+      Comm.handle_open(msg[:content])
     end
 
     # @private
     def comm_msg(msg)
-      Comm.comm[msg[:content]['comm_id']].handle_msg(msg[:content]['data'])
+      Comm.handle_msg(msg[:content])
     end
 
     # @private
     def comm_close(msg)
-      comm_id = msg[:content]['comm_id']
-      Comm.comm[comm_id].handle_close(msg[:content]['data'])
-      Comm.comm.delete(comm_id)
+      Comm.handle_close(msg[:content])
     end
 
     private
