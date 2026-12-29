@@ -35,5 +35,12 @@ module IRubyTest::ApplicationTests
       assert_match(/^Subcommands$/, out)
       assert_not_match(/IRuby::InvalidSubcommandError/, out)
     end
+
+    def test_removed_console_shows_migration_guidance
+      _out, err, status = Open3.capture3(*iruby_command("console"))
+      assert_equal 1, status.exitstatus, err
+      assert_include(err, "jupyter console --kernel=NAME")
+      assert_include(err, "jupyter kernelspec list")
+    end
   end
 end
