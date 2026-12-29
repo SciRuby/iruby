@@ -1,5 +1,3 @@
-require 'data_uri'
-
 module IRuby
   module Input
     class File < Label
@@ -9,15 +7,15 @@ module IRuby
 
         # tell the builder to process files differently
         process key do |result,key,value|
-          uri = URI::Data.new value['data']
+          content_type, data = Input.decode_file_data(value['data'])
 
           # get rid of Chrome's silly path
           name = value['name'].sub('C:\\fakepath\\','')
 
           result[key.to_sym] = {
             name: name,
-            data: uri.data,
-            content_type: uri.content_type
+            data: data,
+            content_type: content_type
           }
         end
       end
