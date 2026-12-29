@@ -1,3 +1,5 @@
+require_relative 'parent_poller'
+
 module IRuby
   ExecutionInfo = Struct.new(:raw_cell, :store_history, :silent)
 
@@ -47,7 +49,8 @@ module IRuby
       $stdout = OStream.new(@session, :stdout)
       $stderr = OStream.new(@session, :stderr)
 
-      init_parent_process_poller
+      @parent_poller = ParentPoller.new
+      @parent_poller.start
 
       @events = EventManager.new(EVENTS)
       @execution_count = 0
@@ -136,7 +139,7 @@ module IRuby
       stop_running
       @control_thread&.join
       @session&.close
-      stop_parent_process_poller
+      @parent_poller&.stop
     end
 
     # @private
@@ -344,47 +347,6 @@ module IRuby
           end
         rescue StandardError => e
           IRuby.logger.error "Control channel failed: #{e.message}"
-        end
-      end
-    end
-
-    def init_parent_process_poller
-      pid = ENV.fetch('JPY_PARENT_PID', 0).to_i
-      return unless pid > 1
-
-      case RUBY_PLATFORM
-      when /mswin/, /mingw/
-        # TODO
-      else
-        @parent_poller = start_parent_process_pollar_unix(pid)
-      end
-    end
-
-    def stop_parent_process_poller
-      return unless @parent_poller&.alive?
-
-      @parent_poller.kill
-      @parent_poller.join
-    end
-
-    def start_parent_process_pollar_unix(parent_pid)
-      # An orphan is re-parented to init or to the nearest subreaper (e.g.
-      # systemd --user), so watch for any change of the parent. If
-      # JPY_PARENT_PID isn't the direct parent, fall back to watching for init.
-      parent_pid = nil unless Process.ppid == parent_pid
-      Thread.start do
-        IRuby.logger.warn("parent process poller thread started.")
-        loop do
-          begin
-            current_ppid = Process.ppid
-            if parent_pid ? current_ppid != parent_pid : current_ppid == 1
-              IRuby.logger.warn("parent process appears to exited, shutting down.")
-              exit!(1)
-            end
-            sleep 1
-          rescue Errno::EINTR
-            # ignored
-          end
         end
       end
     end
