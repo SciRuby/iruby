@@ -9,7 +9,7 @@ module IRuby
     # FileReader.readAsDataURL sends the file contents as Base64.
     def self.decode_file_data(url)
       header = %r{
-        \Adata:(?<type>[-\w.+]+/[-\w.+]+)?
+        \Adata:(?<type>[-\w.!$&^+#]+/[-\w.!$&^+#]+)?
         (?:;[-\w.+]+=[^;,]+)*;base64,
       }ix.match(url.to_s)
       raise URI::InvalidURIError, 'Invalid file data URL' unless header
