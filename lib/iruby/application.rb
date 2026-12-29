@@ -21,19 +21,7 @@ module IRuby
     #
     # @param argv [Array<String>, nil] The array of arguments.
     private def parse_command_line(argv)
-      argv = ARGV.dup if argv.nil?
-      @argv = argv  # save the original
-
-      case argv[0]
-      when "help"
-        # turn `iruby help notebook` into `iruby notebook -h`
-        argv = [*argv[1..-1], "-h"]
-      when "version"
-        # turn `iruby version` into `iruby -v`
-        argv = ["-v", *argv[1..-1]]
-      else
-        argv = argv.dup  # prevent to break @argv
-      end
+      argv = (argv || ARGV).dup
 
       opts = OptionParser.new
       opts.program_name = "IRuby"
@@ -52,38 +40,43 @@ module IRuby
 
       opts.order!(argv)
 
-      if argv.length == 0 || argv[0].start_with?("-")
-        # If no subcommand is given, we use the console
-        argv = ["console", *argv]
+      if argv.empty?
+        print_help(opts)
+        exit
       end
 
       begin
-        parse_sub_command(argv) if argv.length > 0
+        parse_sub_command(argv)
       rescue InvalidSubcommandError => err
         $stderr.puts err.message
         print_help(opts, $stderr)
-        abort
+        exit 1
       end
     end
 
     SUB_COMMANDS = {
       "register" => "Register IRuby kernel.",
       "unregister" => "Unregister the existing IRuby kernel.",
-      "kernel" => "Launch IRuby kernel",
-      "console" => "Launch jupyter console with IRuby kernel"
+      "kernel" => "Launch IRuby kernel"
     }.freeze.each_value(&:freeze)
 
     private_constant :SUB_COMMANDS
 
     private def parse_sub_command(argv)
       sub_cmd, *sub_argv = argv
-      case sub_cmd
-      when *SUB_COMMANDS.keys
-        @sub_cmd = sub_cmd.to_sym
-        @sub_argv = sub_argv
-      else
+      if sub_cmd == "console"
+        abort <<~MESSAGE
+          `iruby console` has been removed. Use `jupyter console --kernel=NAME`.
+          Run `jupyter kernelspec list` to find the registered kernel name.
+        MESSAGE
+      end
+
+      unless SUB_COMMANDS.key?(sub_cmd)
         raise InvalidSubcommandError.new(sub_cmd, sub_argv)
       end
+
+      @sub_cmd = sub_cmd.to_sym
+      @sub_argv = sub_argv
     end
 
     private def print_help(opts, out=$stdout)
@@ -103,8 +96,6 @@ module IRuby
         register_kernel(@sub_argv)
       when :unregister
         unregister_kernel(@sub_argv)
-      when :console
-        exec_jupyter(@sub_argv)
       when :kernel
         @sub_app = KernelApplication.new(@sub_argv)
         @sub_app.run
@@ -334,32 +325,6 @@ module IRuby
       params.names = argv.dup
 
       params
-    end
-
-    def exec_jupyter(argv)
-      opts = OptionParser.new
-      opts.banner = "Usage: #{$PROGRAM_NAME} unregister [options]"
-
-      kernel_name = resolve_installed_kernel_name(DEFAULT_KERNEL_NAME)
-      opts.on(
-        "--kernel=NAME", String,
-        "The name of the default kernel to start."
-      ) {|v| kernel_name = v }
-
-      opts.order!(argv)
-
-      opts = ["--kernel=#{kernel_name}"]
-      exec("jupyter", "console", *opts)
-    end
-
-    private def resolve_installed_kernel_name(default_name)
-      kernels = IO.popen(["jupyter", "kernelspec", "list", "--json"], "r", err: File::NULL) do |jupyter_out|
-        JSON.load(jupyter_out.read)
-      end
-      unless kernels["kernelspecs"].key?(default_name)
-        return "ruby" if kernels["kernelspecs"].key?("ruby")
-      end
-      default_name
     end
 
     private def define_ipython_dir_option(opts, params)

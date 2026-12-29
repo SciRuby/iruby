@@ -13,7 +13,13 @@ module IRubyTest::ApplicationTests
       assert_match(/^register\b/, out)
       assert_match(/^unregister\b/, out)
       assert_match(/^kernel\b/, out)
-      assert_match(/^console\b/, out)
+    end
+
+    def test_no_subcommand_shows_help
+      help, _status = Open3.capture2e(*iruby_command("--help"))
+      out, status = Open3.capture2e(*iruby_command)
+      assert status.success?, out
+      assert_equal help, out
     end
 
     def test_version
@@ -24,9 +30,17 @@ module IRubyTest::ApplicationTests
 
     def test_unknown_subcommand
       out, status = Open3.capture2e(*iruby_command("matz"))
-      refute status.success?
+      assert_equal 1, status.exitstatus
       assert_match(/^Invalid subcommand name: matz$/, out)
       assert_match(/^Subcommands$/, out)
+      assert_not_match(/IRuby::InvalidSubcommandError/, out)
+    end
+
+    def test_removed_console_shows_migration_guidance
+      _out, err, status = Open3.capture3(*iruby_command("console"))
+      assert_equal 1, status.exitstatus, err
+      assert_include(err, "jupyter console --kernel=NAME")
+      assert_include(err, "jupyter kernelspec list")
     end
   end
 end
