@@ -7,6 +7,25 @@ module IRuby
     class << self
       def target; @target ||= {} end
       def comm;   @comm   ||= {} end
+
+      # @private
+      def handle_open(content)
+        comm_id = content['comm_id']
+        target_name = content['target_name']
+        comm[comm_id] = target[target_name].new(target_name, comm_id)
+      end
+
+      # @private
+      def handle_msg(content)
+        comm[content['comm_id']].handle_msg(content['data'])
+      end
+
+      # @private
+      def handle_close(content)
+        comm_id = content['comm_id']
+        comm[comm_id].handle_close(content['data'])
+        comm.delete(comm_id)
+      end
     end
 
     def initialize(target_name, comm_id = SecureRandom.uuid)
