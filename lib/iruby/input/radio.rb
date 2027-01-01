@@ -32,28 +32,14 @@ module IRuby
         JS
       end
 
-      def widget_html
-        params = {
-          :'data-iruby-key' => @key,
-          :'data-iruby-value' => @options.first,
-          class: 'iruby-radio form-control'
-        }
-        widget_label do
-          div **params do
-            @options.each do |option|
-              label class: 'radio-inline' do
-                input(
-                  name: @key,
-                  value: option,
-                  type: 'radio',
-                  checked: @default == option
-                )
-                text option
-              end
-            end
-          end
-        end
-      end
+      field_template <<~'HTML'
+        <div class="iruby-radio form-control" data-iruby-key="<%= h(@key) %>"<%= attribute('data-iruby-value', @options.first) %>>
+          <% @options.each do |option| %>
+            <label class="radio-inline"><input type="radio" name="<%= h(@key) %>"
+              <%= attribute(:value, option) %><%= attribute(:checked, @default == option) %> /><%= h(option) %></label>
+          <% end %>
+        </div>
+      HTML
     end
   end
 end

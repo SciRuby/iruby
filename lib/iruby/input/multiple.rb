@@ -53,24 +53,15 @@ module IRuby
         JS
       end
 
-      def widget_html
-        widget_label do
-          div class: 'form-control iruby-multiple-container' do
-            params = {
-              size: @size,
-              multiple: true,
-              class: 'iruby-multiple',
-              :'data-iruby-key' => @key
-            }
-
-            select **params do
-              @options.each do |o|
-                option o, selected: @default.include?(o)
-              end
-            end
-          end
-        end
-      end
+      field_template <<~'HTML'
+        <div class="form-control iruby-multiple-container">
+          <select class="iruby-multiple" data-iruby-key="<%= h(@key) %>" multiple="true"<%= attribute(:size, @size) %>>
+            <% @options.each do |option| %>
+              <option<%= attribute(:selected, @default.include?(option)) %>><%= h(option) %></option>
+            <% end %>
+          </select>
+        </div>
+      HTML
     end
   end
 end

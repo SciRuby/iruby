@@ -2,9 +2,9 @@ require 'uri'
 
 module IRuby
   module Input
-    # autoload so that erector is not a required
-    # runtime dependency of IRuby
+    # Load the templates and register widget builders on first use.
     autoload :Builder, 'iruby/input/autoload'
+    autoload :Widget, 'iruby/input/autoload'
 
     # FileReader.readAsDataURL sends the file contents as Base64.
     def self.decode_file_data(url)

@@ -34,14 +34,10 @@ module IRuby
         JS
       end
 
-      def widget_html
-        button(
-          @label || to_label(@key),
-          type: 'button',
-          :'data-iruby-key' => @key,
-          class: "btn btn-#{COLORS[@color]} pull-right #{@js_class}"
-        )
-      end
+      template <<~'HTML'
+        <button class="btn btn-<%= h(self.class::COLORS[@color]) %> pull-right <%= h(@js_class) %>"
+                data-iruby-key="<%= h(@key) %>" type="button"><%= h(@label || to_label(@key)) %></button>
+      HTML
     end
   end
 end

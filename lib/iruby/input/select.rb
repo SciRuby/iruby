@@ -37,23 +37,15 @@ module IRuby
         JS
       end
 
-      def widget_html
-        widget_label do
-          div class: 'form-control' do
-            params = {
-              class: 'iruby-select',
-              :'data-iruby-key' => @key,
-              :'data-iruby-value' => @default
-            }
-
-            select **params do
-              @options.each do |o|
-                option o, selected: @default == o
-              end
-            end
-          end
-        end
-      end
+      field_template <<~'HTML'
+        <div class="form-control">
+          <select class="iruby-select" data-iruby-key="<%= h(@key) %>"<%= attribute('data-iruby-value', @default) %>>
+            <% @options.each do |option| %>
+              <option<%= attribute(:selected, @default == option) %>><%= h(option) %></option>
+            <% end %>
+          </select>
+        </div>
+      HTML
     end
   end
 end

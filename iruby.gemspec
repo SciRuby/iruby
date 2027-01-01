@@ -18,6 +18,7 @@ Gem::Specification.new do |s|
 
   s.required_ruby_version = '>= 2.5'
 
+  s.add_dependency 'erb'
   s.add_dependency 'ffi-rzmq'
   s.add_dependency 'irb'
   s.add_dependency 'logger'

@@ -1,5 +1,87 @@
 module IRubyTest
   class InputTest < TestBase
+    def test_render_input_with_defaults
+      builder = IRuby::Input::Builder.new { input }
+      html = builder.fields.first.to_html
+      assert_include(html, 'data-iruby-key="input"')
+      assert_include(html, 'type="text"')
+    end
+
+    def test_escape_widget_values
+      builder = IRuby::Input::Builder.new do
+        input 'a"b', label: "<Name>", default: '"<&'
+        textarea default: "</textarea><%= 2 + 2 %>"
+        button label: "Save & close"
+      end
+      form = IRuby::Input::InputForm.new(fields: builder.fields, buttons: builder.buttons)
+      html = form.to_html
+      assert_include(html, 'data-iruby-key="a&quot;b"')
+      assert_include(html, '&lt;Name&gt;')
+      assert_include(html, 'value="&quot;&lt;&amp;"')
+      assert_include(html, '&lt;/textarea&gt;&lt;%= 2 + 2 %&gt;')
+      assert_include(html, 'Save &amp; close')
+    end
+
+    def test_choice_defaults
+      builder = IRuby::Input::Builder.new do
+        radio :count, 0, 1, default: 0
+        checkbox "A", "B", default: true
+        select "A", "B"
+        multiple "A", "B & C", default: ["B & C"]
+      end
+      radio, checkbox, select, multiple = builder.fields.map(&:to_html)
+      assert_include(radio, 'value="0" checked="true"')
+      assert_equal(1, radio.scan(/checked=/).size)
+      assert_equal(2, checkbox.scan(/checked=/).size)
+      assert_not_include(select, 'data-iruby-value=')
+      assert_include(select, '<option></option>')
+      assert_not_include(multiple, 'size=')
+      assert_include(multiple, '<option selected="true">B &amp; C</option>')
+    end
+
+    def test_html_and_text_blocks
+      builder = IRuby::Input::Builder.new do
+        html do
+          h1 "A & B"
+          div class: "note" do
+            strong "<Title>"
+            br
+            text "Body"
+          end
+        end
+        text "A < B"
+      end
+      html, text = builder.fields
+      expected = '<h1>A &amp; B</h1><div class="note"><strong>&lt;Title&gt;</strong><br />Body</div>'
+      assert_equal(expected, html.to_html)
+      assert_equal(expected, html.to_html)
+      assert_equal('<label>A &lt; B</label>', text.to_html)
+    end
+
+    def test_custom_widget
+      widget = Class.new(IRuby::Input::Widget) do
+        needs :title, tags: []
+        template '<strong><%= h(@title) %></strong><%= h(@tags.join(", ")) %>'
+      end
+      assert_equal("<strong>&amp;</strong>", widget.new(title: "&").to_html)
+      assert_raise(ArgumentError) { widget.new }
+      assert_raise(ArgumentError) { widget.new(title: "A", typo: true) }
+    end
+
+    def test_popup_escapes_multiline_strings
+      title = "What's next?\nC:\\temp"
+      builder = IRuby::Input::Builder.new do
+        textarea default: "First\nSecond"
+        button label: "Save\\Close"
+      end
+      form = IRuby::Input::InputForm.new(fields: builder.fields)
+      popup = IRuby::Input::Popup.new(title: title, form: form, buttons: builder.buttons)
+      script = popup.widget_js
+      assert_include(script, JSON.generate(title))
+      assert_include(script, JSON.generate(form.to_html))
+      assert_include(script, JSON.generate(builder.buttons.first.to_html))
+    end
+
     def test_decode_binary_file
       type, data = IRuby::Input.decode_file_data("data:image/png;base64,AP+A")
       assert_equal("image/png", type)

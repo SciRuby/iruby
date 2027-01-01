@@ -8,16 +8,9 @@ module IRuby
         add_field Textarea.new(**params)
       end
 
-      def widget_html
-        widget_label do
-          textarea(
-            @default,
-            rows: @rows,
-            :'data-iruby-key' => @key,
-            class: 'form-control iruby-field'
-          )
-        end
-      end
+      field_template <<~'HTML'
+        <textarea class="form-control iruby-field" data-iruby-key="<%= h(@key) %>"<%= attribute(:rows, @rows) %>><%= h(@default) %></textarea>
+      HTML
     end
   end
 end

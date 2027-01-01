@@ -6,7 +6,7 @@ module IRuby
       def initialize &block
         @processors = {}
         @fields, @buttons = [], []
-        instance_eval &block
+        instance_eval(&block)
       end
 
       def add_field field
@@ -19,9 +19,7 @@ module IRuby
       end
 
       def html &block
-        add_field Class.new(Widget) {
-          define_method(:widget_html) { instance_eval &block }
-        }.new
+        add_field Widget.new(&block)
       end
 
       def text string

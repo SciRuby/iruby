@@ -1,13 +1,3 @@
-begin
-  require 'erector'
-rescue LoadError
-  raise LoadError, <<-ERROR.gsub(/\s+/,' ')
-    IRuby::Input requires the erector gem.
-    `gem install erector` or add `gem 'erector'`
-    it to your Gemfile to continue.
-  ERROR
-end
-
 require 'iruby/input/builder'
 require 'iruby/input/widget'
 require 'iruby/input/form'

@@ -48,27 +48,14 @@ module IRuby
         JS
       end
 
-      def widget_html
-        params = {
-          :'data-iruby-key' => @key,
-          class: 'iruby-checkbox form-control'
-        }
-        widget_label do
-          div **params do
-            @options.each do |option|
-              label class: 'checkbox-inline' do
-                input(
-                  name: @key,
-                  value: option,
-                  type: 'checkbox',
-                  checked: @default.include?(option)
-                )
-                text option
-              end
-            end
-          end
-        end
-      end
+      field_template <<~'HTML'
+        <div class="iruby-checkbox form-control" data-iruby-key="<%= h(@key) %>">
+          <% @options.each do |option| %>
+            <label class="checkbox-inline"><input type="checkbox" name="<%= h(@key) %>"
+              <%= attribute(:value, option) %><%= attribute(:checked, @default.include?(option)) %> /><%= h(option) %></label>
+          <% end %>
+        </div>
+      HTML
     end
   end
 end

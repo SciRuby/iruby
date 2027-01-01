@@ -9,11 +9,11 @@ module IRuby
       end
 
       def widget_js
-        js = <<-JS
+        <<-JS
           require(['base/js/dialog'], function(dialog) {
             var popup = dialog.modal({
-              title: '#{@title.gsub("'"){"\\'"}}',
-              body: '#{@form.to_html}',
+              title: #{JSON.generate(@title.to_s)},
+              body: #{JSON.generate(@form.to_html)},
               destroy: true,
               sanitize: false,
               keyboard_manager: Jupyter.notebook.keyboard_manager,
@@ -31,7 +31,7 @@ module IRuby
             });
 
             popup.find('.modal-footer').each(function(e) {
-              $(this).append('#{@buttons.map(&:to_html).join}');
+              $(this).append(#{JSON.generate(@buttons.map(&:to_html).join)});
             });
           });
         JS

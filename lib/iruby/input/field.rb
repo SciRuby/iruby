@@ -8,16 +8,10 @@ module IRuby
         add_field Field.new(**params)
       end
 
-      def widget_html
-        widget_label do
-          input(
-            type: @type,
-            :'data-iruby-key' => @key,
-            class: "form-control #{@js_class}",
-            value: @default
-          )
-        end
-      end
+      field_template <<~'HTML'
+        <input class="form-control <%= h(@js_class) %>" data-iruby-key="<%= h(@key) %>"
+               type="<%= h(@type) %>"<%= attribute(:value, @default) %> />
+      HTML
     end
   end
 end

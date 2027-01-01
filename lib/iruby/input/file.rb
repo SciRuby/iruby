@@ -41,15 +41,9 @@ module IRuby
         JS
       end
 
-      def widget_html
-        widget_label do
-          input(
-            type: 'file',
-            :'data-iruby-key' => @key,
-            class: 'form-control iruby-file'
-          )
-        end
-      end
+      field_template <<~'HTML'
+        <input class="form-control iruby-file" data-iruby-key="<%= h(@key) %>" type="file" />
+      HTML
     end
   end
 end

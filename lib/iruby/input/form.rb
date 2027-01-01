@@ -55,12 +55,10 @@ module IRuby
         widget_join :widget_css, spacing, *@fields, *@buttons
       end
 
-      def widget_html
-        form id: 'iruby-form', class: 'col-md-12' do
-          @fields.each {|field| widget field}
-        end
-        @buttons.each {|button| widget button}
-      end
+      template <<~'HTML'
+        <form class="col-md-12" id="iruby-form"><%= @fields.map(&:to_html).join %></form>
+        <%= @buttons.map(&:to_html).join %>
+      HTML
 
       def submit
         result = JSON.parse(Kernel.instance.session.recv_input)

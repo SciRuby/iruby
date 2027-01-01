@@ -19,14 +19,10 @@ module IRuby
         JS
       end
 
-      def widget_html
-        button(
-          @label,
-          type: 'button',
-          :'data-dismiss' => 'modal',
-          class: "btn btn-danger pull-right iruby-cancel"
-        )
-      end
+      template <<~'HTML'
+        <button class="btn btn-danger pull-right iruby-cancel"
+                data-dismiss="modal" type="button"><%= h(@label) %></button>
+      HTML
     end
   end
 end
