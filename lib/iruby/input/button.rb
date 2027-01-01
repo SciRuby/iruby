@@ -30,7 +30,7 @@ module IRuby
           $('.iruby-button').click(function(){
             var button = $(this);
             button.data('iruby-value', true);
-            $('#iruby-form').submit();
+            $(this.form).submit();
             button.removeData('iruby-value');
           });
         JS
@@ -38,7 +38,7 @@ module IRuby
 
       template <<~'HTML'
         <button class="btn btn-<%= h(self.class::COLORS[@color]) %> pull-right <%= h(@js_class) %>"
-                data-iruby-key="<%= h(@key) %>" type="button"><%= h(@label || to_label(@key)) %></button>
+                data-iruby-key="<%= h(@key) %>" form="iruby-form" type="button"><%= h(@label || to_label(@key)) %></button>
       HTML
     end
   end

@@ -9,11 +9,8 @@ module IRuby
         process key do |result,key,value|
           content_type, data = Input.decode_file_data(value['data'])
 
-          # get rid of Chrome's silly path
-          name = value['name'].sub('C:\\fakepath\\','')
-
           result[key.to_sym] = {
-            name: name,
+            name: value['name'],
             data: data,
             content_type: content_type
           }
@@ -23,20 +20,48 @@ module IRuby
       def widget_js
         <<-JS
           $('.iruby-file').change(function() {
-            var input = $(this);
+            var field = this;
+            var input = $(field);
+            var file = field.files[0];
 
-            $.grep($(this).prop('files'), function(file) {
-              var reader = new FileReader();
-
-              reader.addEventListener("load", function(event) {
-                input.data('iruby-value', {
-                  name: input.val(),
-                  data: event.target.result
-                });
+            function updateButtons() {
+              var controls = $(field.form.elements);
+              var pending = controls.filter(function() {
+                return $(this).data('iruby-file-reader');
               });
+              controls.filter('.iruby-button').prop('disabled', pending.length > 0);
+            }
 
-              reader.readAsDataURL(file);
+            input.removeData('iruby-value iruby-file-reader');
+            if (!file) {
+              field.setCustomValidity('');
+              updateButtons();
+              return;
+            }
+
+            var reader = new FileReader();
+            input.data('iruby-file-reader', reader);
+            field.setCustomValidity('Please wait for the file to finish loading.');
+            updateButtons();
+
+            reader.addEventListener('loadend', function() {
+              if (input.data('iruby-file-reader') !== reader) return;
+
+              input.removeData('iruby-file-reader');
+              updateButtons();
+              if (typeof reader.result === 'string') {
+                field.setCustomValidity('');
+                input.data('iruby-value', {
+                  name: file.name,
+                  data: reader.result
+                });
+              } else {
+                field.setCustomValidity('Could not read the file. Select it again or clear the selection.');
+                field.reportValidity();
+              }
             });
+
+            reader.readAsDataURL(file);
           });
         JS
       end

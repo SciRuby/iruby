@@ -103,6 +103,19 @@ module IRubyTest
       assert_include(script, JSON.generate(builder.buttons.first.to_html))
     end
 
+    def test_file_and_submit_button
+      builder = IRuby::Input::Builder.new do
+        file :upload
+        button :save
+      end
+      # Buttons are rendered outside the form, including in the popup footer.
+      assert_include(builder.buttons.first.to_html, 'form="iruby-form"')
+      upload = {"name" => "note.txt", "data" => "data:text/plain;base64,SGVsbG8="}
+      result = builder.process_result("upload" => upload, "save" => true)
+      assert_equal({name: "note.txt", data: "Hello", content_type: "text/plain"}, result[:upload])
+      assert_equal(true, result[:save])
+    end
+
     def test_decode_binary_file
       type, data = IRuby::Input.decode_file_data("data:image/png;base64,AP+A")
       assert_equal("image/png", type)
