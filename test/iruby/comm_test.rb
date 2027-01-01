@@ -27,7 +27,7 @@ module IRubyTest
       assert_same(comm, IRuby::Comm.comm[@comm_id])
       comm.send(value: "updated")
       comm.close(value: "closed")
-      assert_false(IRuby::Comm.comm.key?(@comm_id))
+      assert_equal({}, IRuby::Comm.info(nil))
 
       assert_equal([
         ["comm_open", { "source" => "kernel" },
@@ -72,7 +72,48 @@ module IRubyTest
         [:close, @other_id, { "reason" => "done" }],
         [:message, @comm_id, { "value" => 2 }],
       ], callbacks)
-      assert_false(IRuby::Comm.comm.key?(@other_id))
+      assert_equal({ @comm_id => { target_name: @target_name } }, IRuby::Comm.info(nil))
+    end
+
+    def test_comm_info_lists_open_comms_and_filters_by_target
+      IRuby::Comm.target[@target_name] = IRuby::Comm
+      @kernel.comm_open(content: { "comm_id" => @comm_id, "target_name" => @target_name })
+      IRuby::Comm.new(:other_target, @other_id).open
+
+      first_comm = { @comm_id => { target_name: @target_name } }
+      other_comm = { @other_id => { target_name: "other_target" } }
+      assert_equal(first_comm.merge(other_comm), IRuby::Comm.info(nil))
+      assert_equal(first_comm, IRuby::Comm.info(@target_name))
+      assert_equal(other_comm, IRuby::Comm.info("other_target"))
+      assert_equal({}, IRuby::Comm.info("other"))
+    end
+
+    def test_comm_info_reply_is_routed_on_shell
+      IRuby::Comm.new(@target_name, @comm_id).open
+      IRuby::Comm.new("other_target", @other_id).open
+      adapter = @kernel.session.adapter
+      shell_port = @kernel.session.config["shell_port"]
+      header = { "msg_type" => "comm_info_request", "msg_id" => "comm-info-1" }
+      idents = ["client", "shell-route"]
+      request = adapter.__send__(:serialize, idents, header, { "target_name" => @target_name })
+      replies = []
+      adapter.send_callback = ->(socket, msg) { replies << msg if socket.port == shell_port }
+
+      assert_rr do
+        stub(adapter).recv do |socket|
+          assert_equal(shell_port, socket.port)
+          request
+        end
+        @kernel.dispatch
+      end
+
+      assert_equal(1, replies.size)
+      reply = replies.first
+      assert_equal("comm_info_reply", reply[:header]["msg_type"])
+      assert_equal(idents, reply[:idents])
+      assert_equal(header, reply[:parent_header])
+      assert_equal({ "status" => "ok", "comms" => { @comm_id => { "target_name" => @target_name } } },
+                   reply[:content])
     end
   end
 end

@@ -299,6 +299,12 @@ module IRuby
     end
 
     # @private
+    def comm_info_request(msg)
+      comms = Comm.info(msg[:content]['target_name'])
+      @session.send(:reply, :comm_info_reply, status: :ok, comms: comms)
+    end
+
+    # @private
     def comm_open(msg)
       Comm.handle_open(msg[:content])
     end
