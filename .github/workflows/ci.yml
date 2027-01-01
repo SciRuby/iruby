@@ -47,32 +47,35 @@ jobs:
 
       - run: rake build
 
-      - name: Install ffi (if Ruby 2.7)
+      - name: Install erb and ffi (if Ruby 2.7)
         if: |
           matrix.ruby == '2.7'
         run: |
           cat <<GEMFILE > Gemfile.irb
           source 'https://rubygems.org'
+          gem 'erb', '~> 4.0'
           gem 'ffi'
           GEMFILE
           BUNDLE_GEMFILE=Gemfile.irb bundle install --jobs 4 --retry 3
 
-      - name: Install ffi (if Ruby 2.6)
+      - name: Install erb and ffi (if Ruby 2.6)
         if: |
           matrix.ruby == '2.6'
         run: |
           cat <<GEMFILE > Gemfile.irb
           source 'https://rubygems.org'
+          gem 'erb', '~> 2.2'
           gem 'ffi', '~> 1.17.4'
           GEMFILE
           BUNDLE_GEMFILE=Gemfile.irb bundle install --jobs 4 --retry 3
 
-      - name: Install ffi and irb < 1.4.3 (if Ruby 2.5)
+      - name: Install erb, ffi and irb < 1.4.3 (if Ruby 2.5)
         if: |
           matrix.ruby == '2.5'
         run: |
           cat <<GEMFILE > Gemfile.irb
           source 'https://rubygems.org'
+          gem 'erb', '~> 2.2'
           gem 'ffi', '~> 1.17.4'
           gem 'irb', '< 1.4.3'
           GEMFILE
