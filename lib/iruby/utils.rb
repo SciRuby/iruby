@@ -4,12 +4,14 @@ module IRuby
       Display.convert(object, options)
     end
 
-    # Display the object
-    def display(obj, options = {})
-      publish_display(:display_data, obj, options) unless obj.nil?
-      # The next `nil` is necessary to prevent unintentional displaying
-      # the result of Session#send
-      nil
+    # Display the object, optionally with a string display ID for later updates.
+    def display(obj, options = {}, display_id: nil, **format_options)
+      publish_display(:display_data, obj, options, format_options, display_id) unless obj.nil?
+    end
+
+    # Update the displays associated with the given string display ID.
+    def update_display(obj, options = {}, display_id:, **format_options)
+      publish_display(:update_display_data, obj, options, format_options, display_id) unless obj.nil?
     end
 
     # Clear the output area
@@ -50,10 +52,24 @@ module IRuby
 
     private
 
-    def publish_display(message_type, obj, options)
-      Kernel.instance.session.send(:publish, message_type,
-                                   data: Display.display(obj, options),
-                                   metadata: {})
+    def publish_display(message_type, obj, options, format_options, display_id)
+      if message_type == :update_display_data || !display_id.nil?
+        unless String === display_id && !display_id.empty?
+          raise ArgumentError, 'display_id must be a non-empty String'
+        end
+      end
+
+      unless format_options.empty?
+        options = { format: options } if String === options
+        options = options.merge(format_options)
+      end
+
+      session = Kernel.instance.session
+      content = { data: Display.display(obj, options), metadata: {} }
+      content[:transient] = { display_id: display_id } if display_id
+      session.send(:publish, message_type, content)
+      # Keep the kernel from displaying the result of Session#send.
+      nil
     end
   end
 
