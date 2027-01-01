@@ -34,8 +34,14 @@ module IRuby
       end
 
       def self.template(source)
-        ERB.new(source.chomp).def_method(self, 'widget_html')
+        define_template('widget_html', source)
       end
+
+      def self.define_template(name, source)
+        # Let tag helpers and ERB append to the same output buffer.
+        ERB.new("<% with_markup(_erbout) do %>#{source.chomp}<% end %>").def_method(self, name)
+      end
+      private_class_method :define_template
 
       def widget_js; end
       def widget_css; end
@@ -71,6 +77,16 @@ module IRuby
         IRuby.display(IRuby.html("<style>#{widget_css}</style>"))
         IRuby.display(IRuby.html(to_html))
         IRuby.display(IRuby.javascript(widget_js))
+      end
+
+      private
+
+      def with_markup(buffer)
+        previous = @_markup
+        @_markup = buffer
+        yield
+      ensure
+        @_markup = previous
       end
     end
   end

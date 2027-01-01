@@ -68,6 +68,29 @@ module IRubyTest
       assert_raise(ArgumentError) { widget.new(title: "A", typo: true) }
     end
 
+    def test_widget_and_tag_helpers_in_template
+      parent = Class.new(IRuby::Input::Widget) do
+        needs :child
+        template '<div>before<% widget(@child) %>between<%= em "A & B" %>after</div>'
+      end
+      child = IRuby::Input::Widget.new { strong "child" }
+      instance = parent.new(child: child)
+      expected = '<div>before<strong>child</strong>between<em>A &amp; B</em>after</div>'
+      assert_equal(expected, instance.to_html)
+      assert_equal(expected, instance.to_html)
+    end
+
+    def test_tag_helper_in_field_template
+      field = IRuby::Input::Builder.new { input }.fields.first
+      custom_field = Class.new(field.class) do
+        field_template '<p><% strong "field" %></p>'
+      end
+      html = custom_field.new(label: "Name", icon: "!").to_html
+      assert_include(html, '<span class="input-group-addon">Name</span>')
+      assert_include(html, '<p><strong>field</strong></p>')
+      assert_include(html, '<span class="input-group-addon">!</span>')
+    end
+
     def test_date_default_and_result
       today = Time.local(2024, 2, 29)
       builder = IRuby::Input::Builder.new { date default: today }

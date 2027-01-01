@@ -4,7 +4,7 @@ module IRuby
       needs label: nil, icon: nil
 
       def self.field_template(source)
-        ERB.new(source.chomp).def_method(self, 'field_html')
+        define_template('field_html', source)
       end
 
       template <<~'HTML'
