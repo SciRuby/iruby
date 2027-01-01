@@ -42,7 +42,7 @@ The following methods are available to build forms:
 | `button(key=:done, color: :blue)`   | Adds a submit button to the form |
 | `cancel(prompt='Cancel')`   | Adds a cancel button to the form |
 | `text(string)`   | Adds text to the form |
-| `html(&block)`   | Inserts HTML from the given [erector block](https://github.com/erector/erector)   |
+| `html(&block)`   | Builds HTML with tag helpers such as `h1`, `div`, and `strong`   |
 | `file(key=:file)`   | Adds a file input to the form |
 | `date(key=:date)`   | Adds a date picker to the form |
 | `select(*options)`   | Adds a dropdown select input to the form |
@@ -241,7 +241,9 @@ end
 
 ## Writing your own widget
 
-Most form methods are `IRuby::Input::Widget` instances. A `Widget` is an [`Erector::Widget`](https://github.com/erector/erector) with some additional helpers. Here is the `cancel` widget:
+Form widgets inherit from `IRuby::Input::Widget` and render HTML with ERB. Use `needs` to declare required arguments and defaults. Inside a template, use `h(value)` for text and `attribute(name, value)` for optional attributes. The latter omits `nil` and `false` values.
+
+Existing `html` blocks and `widget_html` methods can use common tag helpers, `text`, and `widget`. If your widget uses other Erector APIs, move its markup into a template. The `cancel` widget shows how this works.
 
 ```ruby
 module IRuby
@@ -265,14 +267,10 @@ module IRuby
         JS
       end
 
-      def widget_html
-        button(
-          @label,
-          type: 'button', 
-          :'data-dismiss' => 'modal',
-          class: "btn btn-danger pull-right iruby-cancel"
-        )
-      end
+      template <<~'HTML'
+        <button class="btn btn-danger pull-right iruby-cancel"
+                data-dismiss="modal" type="button"><%= h(@label) %></button>
+      HTML
     end
   end
 end
@@ -284,7 +282,8 @@ The following methods are available for widgets to use or override:
 | -------- | -------- |
 | `widget_js`   | Returns the widget's Javascript |
 | `widget_css`   | Returns the widget's CSS |
-| `widget_html`   | Returns the widget's   |
+| `template(source)` | Defines `widget_html` from an ERB template. |
+| `widget_html`   | Returns the widget's HTML. |
 | `builder(method,&block)`   | Class method to add form building helpers. |
 
 The following methods are available in the `builder` block:
