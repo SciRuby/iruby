@@ -116,6 +116,37 @@ module IRubyTest
       assert_equal(true, result[:save])
     end
 
+    def test_input_waits_for_its_own_reply
+      with_session_adapter("test")
+      replies = [nil, "invalid", "[]", '{"current":false}']
+      replies.concat(Array.new(20_000, '{"previous":null}'))
+      replies << '{"current":{"input":"Alice"}}'
+
+      assert_rr do
+        stub(SecureRandom).uuid { "current" }
+        stub(IRuby::Kernel.instance.session).recv_input do
+          flunk("Unexpected input request") if replies.empty?
+          replies.shift
+        end
+        mock(IRuby::Display).clear_output
+        assert_equal("Alice", IRuby.input)
+      end
+    end
+
+    def test_cancel_popup
+      with_session_adapter("test")
+      assert_rr do
+        stub(SecureRandom).uuid { "current" }
+        mock(IRuby::Kernel.instance.session).recv_input { '{"current":null}' }
+        mock(IRuby::Display).clear_output
+        result = IRuby.popup do
+          input
+          cancel
+        end
+        assert_nil(result)
+      end
+    end
+
     def test_decode_binary_file
       type, data = IRuby::Input.decode_file_data("data:image/png;base64,AP+A")
       assert_equal("image/png", type)

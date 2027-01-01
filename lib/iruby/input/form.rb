@@ -66,13 +66,24 @@ module IRuby
       HTML
 
       def submit
-        result = JSON.parse(Kernel.instance.session.recv_input)
+        session = Kernel.instance.session
+        loop do
+          reply = session.recv_input
+          next unless reply.is_a?(String)
 
-        unless result.has_key? @id
-          submit
-        else
+          begin
+            result = JSON.parse(reply)
+          rescue JSON::ParserError
+            next
+          end
+
+          next unless result.is_a?(Hash) && result.key?(@id)
+
+          value = result[@id]
+          next unless value.nil? || value.is_a?(Hash)
+
           Display.clear_output
-          result[@id]
+          return value
         end
       end
     end
