@@ -6,9 +6,7 @@ module IRuby
 
     # Display the object
     def display(obj, options = {})
-      Kernel.instance.session.send(:publish, :display_data,
-                                   data: Display.display(obj, options),
-                                   metadata: {}) unless obj.nil?
+      publish_display(:display_data, obj, options) unless obj.nil?
       # The next `nil` is necessary to prevent unintentional displaying
       # the result of Session#send
       nil
@@ -48,6 +46,14 @@ module IRuby
     # Treat the given string as SVG text
     def svg(s)
       convert(s, mime: 'image/svg+xml')
+    end
+
+    private
+
+    def publish_display(message_type, obj, options)
+      Kernel.instance.session.send(:publish, message_type,
+                                   data: Display.display(obj, options),
+                                   metadata: {})
     end
   end
 
