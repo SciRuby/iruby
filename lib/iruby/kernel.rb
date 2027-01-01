@@ -274,6 +274,7 @@ module IRuby
                     status: :ok)
     end
 
+    # Jupyter 5.1 deprecated connect_request. Keep it for backward compatibility.
     # @private
     def connect_request(msg)
       @session.send(:reply, :connect_reply, Hash[%w(shell_port iopub_port stdin_port hb_port).map {|k| [k, @config[k]] }])
