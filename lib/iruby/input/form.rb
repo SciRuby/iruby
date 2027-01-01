@@ -18,7 +18,8 @@ module IRuby
           $("#iruby-form").on("remove", remove);
 
           $('#iruby-form').submit(function(event) {
-            if (!this.reportValidity()) {
+            // Named controls can shadow methods on the form instance.
+            if (!HTMLFormElement.prototype.reportValidity.call(this)) {
               event.stopImmediatePropagation();
               return false;
             }
