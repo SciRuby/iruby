@@ -74,5 +74,61 @@ module IRubyTest
       ], callbacks)
       assert_false(IRuby::Comm.comm.key?(@other_id))
     end
+
+    def test_comm_info_lists_open_comms_and_filters_by_target
+      IRuby::Comm.target[@target_name] = IRuby::Comm
+      @kernel.comm_open(content: { "comm_id" => @comm_id, "target_name" => @target_name })
+      IRuby::Comm.new(:other_target, @other_id).open
+
+      first_comm = { @comm_id => { "target_name" => @target_name } }
+      other_comm = { @other_id => { "target_name" => "other_target" } }
+      assert_comm_info(first_comm.merge(other_comm))
+      assert_comm_info(first_comm, "target_name" => @target_name)
+      assert_comm_info(other_comm, "target_name" => "other_target")
+      assert_comm_info({}, "target_name" => "other")
+    end
+
+    def test_comm_info_excludes_closed_comms
+      comm = IRuby::Comm.new(@target_name, @comm_id)
+      comm.open
+      IRuby::Comm.target[@target_name] = IRuby::Comm
+      @kernel.comm_open(content: { "comm_id" => @other_id, "target_name" => @target_name })
+
+      comm.close
+      assert_comm_info({ @other_id => { "target_name" => @target_name } })
+
+      @kernel.comm_close(content: { "comm_id" => @other_id, "data" => {} })
+      assert_comm_info({})
+    end
+
+    private
+
+    def assert_comm_info(expected_comms, content = {})
+      adapter = @kernel.session.adapter
+      original_send_callback = adapter.send_callback
+      header = { "msg_type" => "comm_info_request", "msg_id" => SecureRandom.uuid }
+      idents = ["client-#{header['msg_id']}", "shell-route"]
+      request = adapter.__send__(:serialize, idents, header, content)
+      messages = []
+      adapter.send_callback = ->(socket, msg) { messages << [socket, msg] }
+
+      assert_rr do
+        stub(adapter).recv do |socket|
+          assert_equal(@kernel.session.config["shell_port"], socket.port)
+          request
+        end
+        @kernel.dispatch
+      end
+
+      assert_equal([[:PUB, "status"], [:ROUTER, "comm_info_reply"], [:PUB, "status"]],
+                   messages.map { |socket, msg| [socket.type, msg[:header]["msg_type"]] })
+      socket, reply = messages[1]
+      assert_equal(@kernel.session.config["shell_port"], socket.port)
+      assert_equal(idents, reply[:idents])
+      assert_equal(header, reply[:parent_header])
+      assert_equal({ "comms" => expected_comms, "status" => "ok" }, reply[:content])
+    ensure
+      adapter.send_callback = original_send_callback
+    end
   end
 end
