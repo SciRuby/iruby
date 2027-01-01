@@ -101,6 +101,15 @@ module IRubyTest
       end
     end
 
+    def test_date_uses_gregorian_calendar
+      builder = IRuby::Input::Builder.new { date }
+      assert_equal(Time.local(1582, 10, 4), builder.process_result("date" => "10/04/1582")[:date])
+      assert_equal(Time.local(1582, 10, 10), builder.process_result("date" => "10/10/1582")[:date])
+      assert_raise_kind_of(ArgumentError) do
+        builder.process_result("date" => "02/29/1500")
+      end
+    end
+
     def test_unique_keys_across_strings_and_symbols
       builder = IRuby::Input::Builder.new do
         input "name"

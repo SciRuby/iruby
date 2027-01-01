@@ -16,7 +16,7 @@ module IRuby
         add_field Date.new(**params)
 
         process params[:key] do |result,key,value|
-          result[key.to_sym] = ::Date.strptime(value, '%m/%d/%Y').to_time
+          result[key.to_sym] = ::Date.strptime(value, '%m/%d/%Y', ::Date::GREGORIAN).to_time
         end
       end
 
