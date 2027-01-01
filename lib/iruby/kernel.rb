@@ -1,4 +1,5 @@
 require_relative 'parent_poller'
+require_relative 'version'
 
 module IRuby
   ExecutionInfo = Struct.new(:raw_cell, :store_history, :silent)
@@ -164,7 +165,7 @@ module IRuby
     # @private
     def kernel_info_request(msg)
       @session.send(:reply, :kernel_info_reply,
-                    protocol_version: '5.0',
+                    protocol_version: IRuby::PROTOCOL_VERSION,
                     implementation: 'iruby',
                     implementation_version: IRuby::VERSION,
                     language_info: {
