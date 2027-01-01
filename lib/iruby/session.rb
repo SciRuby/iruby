@@ -1,5 +1,6 @@
 require 'iruby/session_adapter'
 require 'iruby/session_serializer'
+require 'iruby/version'
 
 require 'securerandom'
 require 'time'
@@ -172,7 +173,7 @@ module IRuby
         date:     Time.now.utc.iso8601,
         username: 'kernel',
         session:  @session_id,
-        version:  '5.0'
+        version:  IRuby::PROTOCOL_VERSION
       }
     end
 
