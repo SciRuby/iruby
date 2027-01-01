@@ -5,6 +5,7 @@ module IRuby
 
       def initialize &block
         @processors = {}
+        @keys = {}
         @fields, @buttons = [], []
         instance_eval(&block)
       end
@@ -49,16 +50,16 @@ module IRuby
       end
 
       def unique_key key
-        @keys ||= []
+        base_key = key.to_s
+        suffix = 2
 
-        if @keys.include? key
-          (2..Float::INFINITY).each do |i|
-            test = "#{key}#{i}"
-            break key = test unless @keys.include? test
-          end
+        while @keys.key?(key.to_s)
+          key = "#{base_key}#{suffix}"
+          suffix += 1
         end
 
-        @keys << key; key
+        @keys[key.to_s] = true
+        key
       end
     end
   end

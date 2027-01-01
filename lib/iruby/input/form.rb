@@ -23,12 +23,12 @@ module IRuby
               return false;
             }
 
-            var result = {};
+            var result = Object.create(null);
             $(this).off('remove', remove);
 
             $('[data-iruby-key]').each(function() {
               var field = $(this);
-              var key = field.data('iruby-key');
+              var key = field.attr('data-iruby-key');
               var value = field.is('.iruby-field, .iruby-date') ? field.val() : field.data('iruby-value');
               if (key && value) {
                 result[key] = value;

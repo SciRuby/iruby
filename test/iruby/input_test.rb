@@ -78,6 +78,17 @@ module IRubyTest
       end
     end
 
+    def test_unique_keys_across_strings_and_symbols
+      builder = IRuby::Input::Builder.new do
+        input "name"
+        input :name2
+        input :name
+        button "name"
+      end
+      form = IRuby::Input::InputForm.new(fields: builder.fields, buttons: builder.buttons)
+      assert_equal(%w[name name2 name3 name4], form.to_html.scan(/data-iruby-key="([^"]+)"/).flatten)
+    end
+
     def test_popup_escapes_multiline_strings
       title = "What's next?\nC:\\temp"
       builder = IRuby::Input::Builder.new do
