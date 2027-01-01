@@ -16,6 +16,16 @@ module IRubyTest
       ], messages)
     end
 
+    def test_display_prefers_keyword_mime_over_positional_mime
+      with_session_adapter("test")
+      html = "<b>Hello</b>"
+      message = nil
+      IRuby::Kernel.instance.session.adapter.send_callback = ->(_socket, msg) { message = msg }
+
+      IRuby.display(html, { mime: "text/plain" }, mime: "text/html")
+      assert_equal(html, message&.dig(:content, "data", "text/html"))
+    end
+
     sub_test_case("IRuby.table") do
       def setup
         @data = {
