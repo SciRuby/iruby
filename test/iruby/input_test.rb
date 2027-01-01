@@ -68,6 +68,16 @@ module IRubyTest
       assert_raise(ArgumentError) { widget.new(title: "A", typo: true) }
     end
 
+    def test_date_default_and_result
+      today = Time.local(2024, 2, 29)
+      builder = IRuby::Input::Builder.new { date default: today }
+      assert_include(builder.fields.first.to_html, 'value="02/29/2024"')
+      assert_equal({date: today}, builder.process_result("date" => "02/29/2024"))
+      assert_raise_kind_of(ArgumentError) do
+        builder.process_result("date" => "02/29/2025")
+      end
+    end
+
     def test_popup_escapes_multiline_strings
       title = "What's next?\nC:\\temp"
       builder = IRuby::Input::Builder.new do

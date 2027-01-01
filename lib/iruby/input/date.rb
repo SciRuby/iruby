@@ -1,3 +1,5 @@
+require 'date'
+
 module IRuby
   module Input
     class Date < Field
@@ -14,7 +16,7 @@ module IRuby
         add_field Date.new(**params)
 
         process params[:key] do |result,key,value|
-          result[key.to_sym] = Time.strptime(value,'%m/%d/%Y')
+          result[key.to_sym] = ::Date.strptime(value, '%m/%d/%Y').to_time
         end
       end
 
@@ -24,12 +26,14 @@ module IRuby
 
       def widget_js
         <<-JS
-          $('.iruby-date').datepicker({
-            dateFormat: 'mm/dd/yy',
-            onClose: function(date) {
-              $(this).data('iruby-value', date);
+          $('.iruby-date').datepicker({dateFormat: 'mm/dd/yy'}).on('input change', function() {
+            try {
+              $.datepicker.parseDate('mm/dd/yy', this.value);
+              this.setCustomValidity('');
+            } catch (error) {
+              this.setCustomValidity('Enter a valid date in MM/DD/YYYY format.');
             }
-          });
+          }).trigger('change');
         JS
       end
     end

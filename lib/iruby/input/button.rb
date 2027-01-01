@@ -28,8 +28,10 @@ module IRuby
       def widget_js
         <<-JS
           $('.iruby-button').click(function(){
-            $(this).data('iruby-value', true);
+            var button = $(this);
+            button.data('iruby-value', true);
             $('#iruby-form').submit();
+            button.removeData('iruby-value');
           });
         JS
       end

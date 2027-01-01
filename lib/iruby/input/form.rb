@@ -17,14 +17,19 @@ module IRuby
 
           $("#iruby-form").on("remove", remove);
 
-          $('#iruby-form').submit(function() {
+          $('#iruby-form').submit(function(event) {
+            if (!this.reportValidity()) {
+              event.stopImmediatePropagation();
+              return false;
+            }
+
             var result = {};
             $(this).off('remove', remove);
 
             $('[data-iruby-key]').each(function() {
               var field = $(this);
               var key = field.data('iruby-key');
-              var value = field.hasClass('iruby-field') ? field.val() : field.data('iruby-value');
+              var value = field.is('.iruby-field, .iruby-date') ? field.val() : field.data('iruby-value');
               if (key && value) {
                 result[key] = value;
               }
