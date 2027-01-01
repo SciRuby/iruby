@@ -54,8 +54,11 @@ module IRuby
 
     def publish_display(message_type, obj, options, format_options, display_id)
       if message_type == :update_display_data || !display_id.nil?
-        raise ArgumentError, 'display_id must be a non-empty String' unless String === display_id && !display_id.empty?
+        unless String === display_id && !display_id.empty?
+          raise ArgumentError, 'display_id must be a non-empty String'
+        end
       end
+
       unless format_options.empty?
         options = { format: options } if String === options
         options = options.merge(format_options)
