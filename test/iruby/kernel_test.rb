@@ -141,6 +141,23 @@ module IRubyTest
       assert_include(reply[:content]["matches"], "require")
     end
 
+    def test_complete_request
+      # The cursor is right after "String.ins" in each cell.
+      [
+        ["x = String.ins", 4, 14],
+        ["x = String.ins\nputs x", 4, 14],
+        ["# 日本語 😀\nString.ins\nputs 1", 8, 18],
+      ].each do |code, cursor_start, cursor_pos|
+        reply = nil
+        @kernel.session.adapter.send_callback = ->(sock, msg) { reply = msg[:content] }
+
+        @kernel.complete_request(content: { "code" => code, "cursor_pos" => cursor_pos })
+
+        assert_equal([cursor_start, cursor_pos], reply.values_at("cursor_start", "cursor_end"), code)
+        assert_include(reply["matches"], "String.inspect", code)
+      end
+    end
+
     # Jupyter clients send shutdown_request on the control channel, while
     # the shell loop waits for its next request.
     def test_shutdown_request_on_control_channel
