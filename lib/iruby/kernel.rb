@@ -260,8 +260,9 @@ module IRuby
 
     # @private
     def complete_request(msg)
-      # HACK for #26, only complete last line
-      code = msg[:content]['code']
+      cursor_pos = msg[:content]['cursor_pos']
+      # HACK for #26, only complete the last word before the cursor
+      code = msg[:content]['code'][0, cursor_pos]
       if start = code.rindex(/\s|\R/)
         code = code[start+1..-1]
         start += 1
@@ -269,7 +270,7 @@ module IRuby
       @session.send(:reply, :complete_reply,
                     matches: @backend.complete(code),
                     cursor_start: start.to_i,
-                    cursor_end: msg[:content]['cursor_pos'],
+                    cursor_end: cursor_pos,
                     metadata: {},
                     status: :ok)
     end
