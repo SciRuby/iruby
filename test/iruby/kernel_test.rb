@@ -114,6 +114,33 @@ module IRubyTest
                    })
     end
 
+    def test_complete_request_uses_codepoint_offsets
+      replies = []
+      @kernel.session.adapter.send_callback = ->(_socket, msg) { replies << msg }
+
+      @kernel.complete_request(content: {
+        "code" => "\"😀\"\nreq_more\nlater",
+        "cursor_pos" => 7,
+      })
+
+      assert_equal(1, replies.size)
+      reply = replies.first
+      assert_equal("complete_reply", reply[:header]["msg_type"])
+      assert_equal([4, 7], reply[:content].values_at("cursor_start", "cursor_end"))
+      assert_include(reply[:content]["matches"], "require")
+    end
+
+    def test_complete_request_defaults_to_end_of_code
+      reply = nil
+      @kernel.session.adapter.send_callback = ->(_socket, msg) { reply = msg }
+
+      @kernel.complete_request(content: { "code" => "\"😀\"\nreq" })
+
+      assert_equal("complete_reply", reply[:header]["msg_type"])
+      assert_equal([4, 7], reply[:content].values_at("cursor_start", "cursor_end"))
+      assert_include(reply[:content]["matches"], "require")
+    end
+
     # Jupyter clients send shutdown_request on the control channel, while
     # the shell loop waits for its next request.
     def test_shutdown_request_on_control_channel
