@@ -2,11 +2,22 @@ module IRuby
   # Comm is a new messaging system for bidirectional communication.
   # Both kernel and front-end listens for messages.
   class Comm
+    attr_reader :target_name
     attr_writer :on_msg, :on_close
 
     class << self
       def target; @target ||= {} end
       def comm;   @comm   ||= {} end
+
+      # @private
+      def info(target_name)
+        comm.to_a.each_with_object({}) do |(comm_id, entry), result|
+          name = entry.target_name.to_s
+          next unless target_name.nil? || target_name == name
+
+          result[comm_id] = { target_name: name }
+        end
+      end
 
       # @private
       def handle_open(content)
