@@ -56,6 +56,23 @@ module IRubyTest
       end
     end
 
+    def test_recv_control_rejects_non_object_headers
+      session = IRuby::Session.new(@session_config, "test")
+      shutdown_request = { header: { 'msg_type' => 'shutdown_request' }, content: {} }
+      messages = [{ header: nil }, { header: [] }, shutdown_request]
+
+      assert_rr do
+        stub(session.adapter).recv { [] }
+        stub(session).unserialize([]) { messages.shift }
+
+        assert_nil(session.recv_control)
+        assert_nil(session.recv_control)
+        assert_same(shutdown_request, session.recv_control)
+      end
+    ensure
+      session&.close
+    end
+
     def test_close_releases_adapter_resources
       session = IRuby::Session.new(@session_config, "test")
       adapter = session.adapter

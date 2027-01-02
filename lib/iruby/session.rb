@@ -121,7 +121,10 @@ module IRuby
       return unless data
 
       begin
-        unserialize(data)
+        message = unserialize(data)
+        raise ArgumentError, 'header must be a JSON object' unless message[:header].is_a?(Hash)
+
+        message
       rescue StandardError => e
         IRuby.logger.error "Invalid control message: #{e.message}"
         nil
