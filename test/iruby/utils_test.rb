@@ -46,6 +46,12 @@ module IRubyTest
           assert_not_include(result.object, "<th>X</th>")
         end
       end
+
+      sub_test_case("with an empty Hash") do
+        def test_table
+          assert_equal("<table></table>", IRuby.table({}).object)
+        end
+      end
     end
   end
 end

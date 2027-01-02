@@ -32,7 +32,7 @@ module IRuby
 
       rows = []
 
-      if obj.respond_to?(:keys)
+      if obj.respond_to?(:keys) && !obj.keys.empty?
         # Hash of Arrays
         header = obj.keys
         keys = (0...obj.keys.size).to_a
