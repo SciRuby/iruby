@@ -260,17 +260,16 @@ module IRuby
 
     # @private
     def complete_request(msg)
-      cursor_pos = msg[:content]['cursor_pos']
-      # HACK for #26, only complete the last word before the cursor
-      code = msg[:content]['code'][0, cursor_pos]
-      if start = code.rindex(/\s|\R/)
-        code = code[start+1..-1]
-        start += 1
-      end
+      code = msg[:content]['code']
+      # Ruby string offsets count code points in the UTF-8 request.
+      cursor_end = msg[:content].fetch('cursor_pos', code.length).clamp(0, code.length)
+      prefix = code[0, cursor_end]
+      # Only complete the fragment after the last whitespace (#26).
+      cursor_start = (prefix.rindex(/\s|\R/) || -1) + 1
       @session.send(:reply, :complete_reply,
-                    matches: @backend.complete(code),
-                    cursor_start: start.to_i,
-                    cursor_end: cursor_pos,
+                    matches: @backend.complete(prefix[cursor_start..-1]),
+                    cursor_start: cursor_start,
+                    cursor_end: cursor_end,
                     metadata: {},
                     status: :ok)
     end
